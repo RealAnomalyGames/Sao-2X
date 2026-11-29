@@ -6,6 +6,8 @@
 
 namespace sao {
 
+class InputManager;
+
 struct WindowConfig {
     std::string title = "Sao-2X Application";
 
@@ -62,6 +64,8 @@ public:
         int width,
         int height
     );
+
+    virtual void set_input_manager(InputManager* input) noexcept;
 
 protected:
     Window() = default;
