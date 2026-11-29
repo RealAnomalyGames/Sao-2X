@@ -1,4 +1,5 @@
 #include "sao/platform/windows/window_win32.hpp"
+#include "sao/input/input_manager.hpp"
 #include "sao/error.hpp"
 
 #include <stdexcept>
@@ -164,6 +165,10 @@ Win32Window::Win32Window(const WindowConfig& config) {
         this
     );
 
+    if (handle_ != nullptr) {
+        RegisterTouchWindow(handle_, 0);
+    }
+
     if (!handle_) {
         throw EngineError(
             ErrorCode::InitializationFailed,
@@ -219,6 +224,8 @@ void Win32Window::close() {
 
     HWND window = handle_;
     handle_ = nullptr;
+
+    UnregisterTouchWindow(handle_);
 
     DestroyWindow(window);
 
@@ -485,9 +492,10 @@ LRESULT CALLBACK Win32Window::window_procedure(
     WPARAM wparam,
     LPARAM lparam
 ) {
-    Win32Window* window = reinterpret_cast<Win32Window*>(
-        GetWindowLongPtrW(hwnd, GWLP_USERDATA)
-    );
+    Win32Window* window =
+        reinterpret_cast<Win32Window*>(
+            GetWindowLongPtrW(hwnd, GWLP_USERDATA)
+        );
 
     if (message == WM_NCCREATE) {
         const auto* create_data =
@@ -505,6 +513,8 @@ LRESULT CALLBACK Win32Window::window_procedure(
     }
 
     if (window) {
+        InputManager* input = window->input_manager_;
+
         switch (message) {
             case WM_SIZE:
                 window->width_ = LOWORD(lparam);
@@ -536,12 +546,249 @@ LRESULT CALLBACK Win32Window::window_procedure(
                 return 0;
             }
 
+            case WM_KEYDOWN:
+            case WM_SYSKEYDOWN:
+            case WM_KEYUP:
+            case WM_SYSKEYUP: {
+                if (!input) {
+                    break;
+                }
+
+                const bool down =
+                    message == WM_KEYDOWN ||
+                    message == WM_SYSKEYDOWN;
+
+                KeyCode key = KeyCode::Unknown;
+
+                const unsigned int virtual_key =
+                    static_cast<unsigned int>(wparam);
+
+                if (virtual_key >= 'A' &&
+                    virtual_key <= 'Z') {
+                    key = static_cast<KeyCode>(
+                        static_cast<int>(KeyCode::A) +
+                        (virtual_key - 'A')
+                    );
+                } else if (virtual_key >= '0' &&
+                           virtual_key <= '9') {
+                    key = static_cast<KeyCode>(
+                        static_cast<int>(KeyCode::Num0) +
+                        (virtual_key - '0')
+                    );
+                } else if (virtual_key >= VK_F1 &&
+                           virtual_key <= VK_F12) {
+                    key = static_cast<KeyCode>(
+                        static_cast<int>(KeyCode::F1) +
+                        (virtual_key - VK_F1)
+                    );
+                } else {
+                    switch (virtual_key) {
+                        case VK_ESCAPE: key = KeyCode::Escape; break;
+                        case VK_RETURN: key = KeyCode::Enter; break;
+                        case VK_TAB: key = KeyCode::Tab; break;
+                        case VK_SPACE: key = KeyCode::Space; break;
+                        case VK_BACK: key = KeyCode::Backspace; break;
+                        case VK_INSERT: key = KeyCode::Insert; break;
+                        case VK_DELETE: key = KeyCode::Delete; break;
+                        case VK_HOME: key = KeyCode::Home; break;
+                        case VK_END: key = KeyCode::End; break;
+                        case VK_PRIOR: key = KeyCode::PageUp; break;
+                        case VK_NEXT: key = KeyCode::PageDown; break;
+                        case VK_LEFT: key = KeyCode::Left; break;
+                        case VK_RIGHT: key = KeyCode::Right; break;
+                        case VK_UP: key = KeyCode::Up; break;
+                        case VK_DOWN: key = KeyCode::Down; break;
+                        case VK_LSHIFT: key = KeyCode::LeftShift; break;
+                        case VK_RSHIFT: key = KeyCode::RightShift; break;
+                        case VK_LCONTROL: key = KeyCode::LeftControl; break;
+                        case VK_RCONTROL: key = KeyCode::RightControl; break;
+                        case VK_LMENU: key = KeyCode::LeftAlt; break;
+                        case VK_RMENU: key = KeyCode::RightAlt; break;
+                        default: break;
+                    }
+                }
+
+                input->set_key_state(key, down);
+                return 0;
+            }
+
+            case WM_LBUTTONDOWN:
+            case WM_LBUTTONUP:
+            case WM_RBUTTONDOWN:
+            case WM_RBUTTONUP:
+            case WM_MBUTTONDOWN:
+            case WM_MBUTTONUP:
+            case WM_XBUTTONDOWN:
+            case WM_XBUTTONUP: {
+                if (!input) {
+                    break;
+                }
+
+                MouseButton button = MouseButton::Left;
+                bool down = false;
+
+                switch (message) {
+                    case WM_LBUTTONDOWN:
+                    case WM_LBUTTONUP:
+                        button = MouseButton::Left;
+                        down = message == WM_LBUTTONDOWN;
+                        break;
+
+                    case WM_RBUTTONDOWN:
+                    case WM_RBUTTONUP:
+                        button = MouseButton::Right;
+                        down = message == WM_RBUTTONDOWN;
+                        break;
+
+                    case WM_MBUTTONDOWN:
+                    case WM_MBUTTONUP:
+                        button = MouseButton::Middle;
+                        down = message == WM_MBUTTONDOWN;
+                        break;
+
+                    case WM_XBUTTONDOWN:
+                    case WM_XBUTTONUP:
+                        button = HIWORD(wparam) == XBUTTON1
+                            ? MouseButton::X1
+                            : MouseButton::X2;
+
+                        down = message == WM_XBUTTONDOWN;
+                        break;
+
+                    default:
+                        break;
+                }
+
+                input->set_mouse_button_state(button, down);
+
+                if (down) {
+                    SetCapture(hwnd);
+                } else if (message != WM_XBUTTONUP) {
+                    ReleaseCapture();
+                }
+
+                return message == WM_XBUTTONDOWN ||
+                       message == WM_XBUTTONUP
+                    ? TRUE
+                    : 0;
+            }
+
+            case WM_MOUSEMOVE:
+                if (input) {
+                    input->set_mouse_position(
+                        static_cast<float>(
+                            static_cast<short>(LOWORD(lparam))
+                        ),
+                        static_cast<float>(
+                            static_cast<short>(HIWORD(lparam))
+                        )
+                    );
+                }
+                return 0;
+
+            case WM_MOUSEWHEEL:
+                if (input) {
+                    input->add_mouse_wheel(
+                        static_cast<float>(
+                            GET_WHEEL_DELTA_WPARAM(wparam)
+                        ) / WHEEL_DELTA
+                    );
+                }
+                return 0;
+
+            case WM_TOUCH: {
+                if (!input) {
+                    break;
+                }
+
+                const unsigned int count =
+                    LOWORD(wparam);
+
+                TOUCHINPUT touch_inputs[16]{};
+
+                const unsigned int read_count =
+                    count > 16 ? 16 : count;
+
+                if (GetTouchInputInfo(
+                    reinterpret_cast<HTOUCHINPUT>(lparam),
+                    read_count,
+                    touch_inputs,
+                    sizeof(TOUCHINPUT)
+                )) {
+                    for (unsigned int i = 0;
+                         i < read_count;
+                         ++i) {
+                        const TOUCHINPUT& touch =
+                            touch_inputs[i];
+
+                        POINT point{
+                            touch.x / 100,
+                            touch.y / 100
+                        };
+
+                        ScreenToClient(hwnd, &point);
+
+                        TouchPhase phase = TouchPhase::Moved;
+
+                        if (touch.dwFlags & TOUCHEVENTF_DOWN) {
+                            phase = TouchPhase::Began;
+                        } else if (touch.dwFlags & TOUCHEVENTF_UP) {
+                            phase = TouchPhase::Ended;
+                        }
+
+                        input->set_touch(
+                            touch.dwID,
+                            static_cast<float>(point.x),
+                            static_cast<float>(point.y),
+                            phase
+                        );
+
+                        if (phase == TouchPhase::Ended) {
+                            input->remove_touch(touch.dwID);
+                        }
+                    }
+                }
+
+                CloseTouchInputHandle(
+                    reinterpret_cast<HTOUCHINPUT>(lparam)
+                );
+
+                return 0;
+            }
+
+            case WM_KILLFOCUS:
+                if (input) {
+                    for (unsigned int i = 1;
+                         i < static_cast<unsigned int>(KeyCode::Count);
+                         ++i) {
+                        input->set_key_state(
+                            static_cast<KeyCode>(i),
+                            false
+                        );
+                    }
+
+                    for (unsigned int i = 0;
+                         i < static_cast<unsigned int>(MouseButton::Count);
+                         ++i) {
+                        input->set_mouse_button_state(
+                            static_cast<MouseButton>(i),
+                            false
+                        );
+                    }
+                }
+                return 0;
+
             default:
                 break;
         }
     }
 
-    return DefWindowProcW(hwnd, message, wparam, lparam);
+    return DefWindowProcW(
+        hwnd,
+        message,
+        wparam,
+        lparam
+    );
 }
 
 void Win32Window::present_framebuffer(
@@ -597,6 +844,12 @@ void Win32Window::present_framebuffer(
     }
 
     ReleaseDC(handle_, device_context);
+}
+
+void Win32Window::set_input_manager(
+    InputManager* input
+) noexcept {
+    input_manager_ = input;
 }
 
 } // namespace sao
