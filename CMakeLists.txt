@@ -50,6 +50,9 @@ set(SAO2X_SOURCES
     engine/src/rendering/graphics_device.cpp
     engine/src/rendering/shader.cpp
     engine/src/rendering/shader_program.cpp
+    
+    # Milestone 08: Input System
+    engine/src/input/input_manager.cpp
 )
 
 # --------------------------------------------------
