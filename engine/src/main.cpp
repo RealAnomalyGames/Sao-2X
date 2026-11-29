@@ -425,6 +425,27 @@ private:
             << std::endl;
     }
 
+    void configure_input() {
+        auto& input = engine().input();
+
+        input.bind_axis_keys(
+            "MoveHorizontal",
+            sao::KeyCode::Left,
+            sao::KeyCode::Right
+        );
+
+        input.bind_axis_keys(
+            "MoveVertical",
+            sao::KeyCode::Down,
+            sao::KeyCode::Up
+        );
+
+        input.bind_key("MoveLeft", sao::KeyCode::Left);
+        input.bind_key("MoveRight", sao::KeyCode::Right);
+        input.bind_key("MoveUp", sao::KeyCode::Up);
+        input.bind_key("MoveDown", sao::KeyCode::Down);
+    }
+
     std::unique_ptr<sao::Window> window_;
 
     std::unique_ptr<sao::Renderer3D> renderer_;
@@ -443,27 +464,6 @@ private:
     bool touch_detected_last_frame_ = false;
     bool controller_detected_last_frame_ = false;
 };
-
-void configure_input() {
-    auto& input = engine().input();
-
-    input.bind_axis_keys(
-        "MoveHorizontal",
-        sao::KeyCode::Left,
-        sao::KeyCode::Right
-    );
-
-    input.bind_axis_keys(
-        "MoveVertical",
-        sao::KeyCode::Down,
-        sao::KeyCode::Up
-    );
-
-    input.bind_key("MoveLeft", sao::KeyCode::Left);
-    input.bind_key("MoveRight", sao::KeyCode::Right);
-    input.bind_key("MoveUp", sao::KeyCode::Up);
-    input.bind_key("MoveDown", sao::KeyCode::Down);
-}
 
 int main() {
     Sao2XDemo application;
