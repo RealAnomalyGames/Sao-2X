@@ -54,6 +54,9 @@ int Application::run(const EngineConfig& config) {
 
             previous_frame = frame_start;
 
+            // Prepare input state for this frame.
+            engine_.input().begin_frame();
+
             onUpdate(delta_time);
 
             const auto frame_end = Clock::now();
