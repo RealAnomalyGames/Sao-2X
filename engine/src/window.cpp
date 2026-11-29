@@ -1,5 +1,6 @@
 #include "sao/window.hpp"
 #include "sao/error.hpp"
+#include "sao/input/input_manager.hpp"
 
 namespace sao {
 
@@ -38,6 +39,10 @@ void Window::present_framebuffer(
         ErrorCode::RuntimeFailure,
         "Framebuffer presentation is not supported by this backend."
     );
+}
+
+void Window::set_input_manager(InputManager* input) noexcept {
+    (void)input;
 }
 
 } // namespace sao
