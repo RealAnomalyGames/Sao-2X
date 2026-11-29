@@ -1,9 +1,10 @@
-
 #include <iostream>
 #include <memory>
 #include <string>
 
 #include "sao/application.hpp"
+#include "sao/input/input_manager.hpp"
+
 #include "sao/rendering/renderer3d.hpp"
 #include "sao/rendering/mesh.hpp"
 #include "sao/rendering/material.hpp"
@@ -20,10 +21,9 @@ class Sao2XDemo final : public sao::Application {
 public:
     void onInitialize() override {
         engine().logger().info(
-            "Initializing Sao-2X 3D rendering demonstration."
+            "Initializing Sao-2X Input System demonstration."
         );
 
-        // Create the application window.
         window_ = engine().platform().create_window();
 
         if (!window_) {
@@ -35,7 +35,11 @@ public:
             return;
         }
 
-        // Configure the camera.
+        // Connect the window to the engine input manager.
+        window_->set_input_manager(&engine().input());
+
+        configure_input();
+
         camera_.position = {0.0f, 0.0f, 5.0f};
         camera_.target = {0.0f, 0.0f, 0.0f};
         camera_.up = {0.0f, 1.0f, 0.0f};
@@ -43,22 +47,18 @@ public:
         camera_.near_plane = 0.1f;
         camera_.far_plane = 100.0f;
 
-        // Create the cube mesh.
         cube_ = sao::Mesh::create_cube();
 
-        // Configure the cube transform.
         cube_transform_.position = {0.0f, 0.0f, 0.0f};
         cube_transform_.rotation = {0.0f, 0.0f, 0.0f};
         cube_transform_.scale = {1.5f, 1.5f, 1.5f};
 
-        // Configure the cube material.
         material_.diffuse = {0.2f, 0.55f, 0.95f};
         material_.ambient = {0.15f, 0.15f, 0.15f};
         material_.specular = {1.0f, 1.0f, 1.0f};
         material_.shininess = 32.0f;
         material_.opacity = 1.0f;
 
-        // Configure directional lighting.
         const sao::Light3D light =
             sao::Light3D::directional(
                 {-0.5f, -1.0f, -0.5f},
@@ -69,7 +69,6 @@ public:
         bool gpu_initialized = false;
 
 #ifdef _WIN32
-        // Attempt to initialize the OpenGL renderer on Windows.
         auto* native_window =
             dynamic_cast<sao::Win32Window*>(window_.get());
 
@@ -81,7 +80,6 @@ public:
 
             if (gpu_renderer_->initialize()) {
                 gpu_renderer_->add_light(light);
-
                 gpu_initialized = true;
 
                 engine().logger().info(
@@ -105,16 +103,9 @@ public:
 
                 gpu_renderer_.reset();
             }
-        } else {
-            engine().logger().warning(
-                "The native window is not a Win32 window. "
-                "OpenGL rendering is unavailable."
-            );
         }
 #endif
 
-        // Initialize the software renderer when GPU rendering
-        // is unavailable or unsupported.
         if (!gpu_initialized) {
             renderer_ =
                 std::make_unique<sao::Renderer3D>(*window_);
@@ -127,8 +118,10 @@ public:
         }
 
         engine().logger().info(
-            "Sao-2X 3D rendering demonstration initialized."
+            "Input System demonstration initialized."
         );
+
+        print_controls();
     }
 
     void onUpdate(float delta_time) override {
@@ -137,6 +130,7 @@ public:
             return;
         }
 
+        // Process native window events.
         window_->poll_events();
 
         if (!window_->is_open()) {
@@ -144,10 +138,147 @@ public:
             return;
         }
 
-        // Rotate the cube.
-        cube_transform_.rotation.x += delta_time * 0.5f;
-        cube_transform_.rotation.y += delta_time * 0.8f;
-        cube_transform_.rotation.z += delta_time * 0.3f;
+        auto& input = engine().input();
+
+        // -------------------------------------------------
+        // Keyboard input
+        // -------------------------------------------------
+
+        if (input.is_key_down(sao::KeyCode::W)) {
+            cube_transform_.rotation.x -= delta_time;
+        }
+
+        if (input.is_key_down(sao::KeyCode::S)) {
+            cube_transform_.rotation.x += delta_time;
+        }
+
+        if (input.is_key_down(sao::KeyCode::A)) {
+            cube_transform_.rotation.y -= delta_time;
+        }
+
+        if (input.is_key_down(sao::KeyCode::D)) {
+            cube_transform_.rotation.y += delta_time;
+        }
+
+        if (input.was_key_pressed(sao::KeyCode::Space)) {
+            reset_cube();
+
+            engine().logger().info(
+                "Keyboard: Space pressed. Cube reset."
+            );
+        }
+
+        if (input.was_key_pressed(sao::KeyCode::Escape)) {
+            requestStop();
+        }
+
+        // -------------------------------------------------
+        // Input mapping
+        // -------------------------------------------------
+
+        if (input.is_action_down("MoveLeft")) {
+            cube_transform_.position.x -= delta_time * 2.0f;
+        }
+
+        if (input.is_action_down("MoveRight")) {
+            cube_transform_.position.x += delta_time * 2.0f;
+        }
+
+        if (input.is_action_down("MoveUp")) {
+            cube_transform_.position.y += delta_time * 2.0f;
+        }
+
+        if (input.is_action_down("MoveDown")) {
+            cube_transform_.position.y -= delta_time * 2.0f;
+        }
+
+        // -------------------------------------------------
+        // Mouse input
+        // -------------------------------------------------
+
+        if (input.was_mouse_button_pressed(
+                sao::MouseButton::Left
+            )) {
+            change_cube_color();
+
+            engine().logger().info(
+                "Mouse: Left button pressed. Cube color changed."
+            );
+        }
+
+        if (input.was_mouse_button_pressed(
+                sao::MouseButton::Right
+            )) {
+            reset_cube();
+
+            engine().logger().info(
+                "Mouse: Right button pressed. Cube reset."
+            );
+        }
+
+        // -------------------------------------------------
+        // Touchscreen input
+        // -------------------------------------------------
+
+        const auto touch_count = input.touch_count();
+
+        if (touch_count > 0 && !touch_detected_last_frame_) {
+            engine().logger().info(
+                "Touchscreen: Touch input detected."
+            );
+        }
+
+        if (touch_count == 0 && touch_detected_last_frame_) {
+            engine().logger().info(
+                "Touchscreen: All touches released."
+            );
+        }
+
+        touch_detected_last_frame_ = touch_count > 0;
+
+        // -------------------------------------------------
+        // Controller input
+        // -------------------------------------------------
+
+        if (input.controller_connected(0)) {
+            if (!controller_detected_last_frame_) {
+                engine().logger().info(
+                    "Controller: Controller connected."
+                );
+            }
+
+            if (input.was_controller_button_pressed(
+                    0,
+                    sao::ControllerButton::A
+                )) {
+                change_cube_color();
+
+                engine().logger().info(
+                    "Controller: A button pressed."
+                );
+            }
+
+            if (input.is_controller_button_down(
+                    0,
+                    sao::ControllerButton::B
+                )) {
+                reset_cube();
+            }
+
+            controller_detected_last_frame_ = true;
+        } else {
+            if (controller_detected_last_frame_) {
+                engine().logger().info(
+                    "Controller: Controller disconnected."
+                );
+            }
+
+            controller_detected_last_frame_ = false;
+        }
+
+        // -------------------------------------------------
+        // Rendering
+        // -------------------------------------------------
 
         const sao::Color3 clear_color{
             0.08f,
@@ -156,7 +287,6 @@ public:
         };
 
 #ifdef _WIN32
-        // Prefer the OpenGL renderer when initialized.
         if (gpu_renderer_) {
             gpu_renderer_->begin_frame(
                 camera_,
@@ -174,7 +304,6 @@ public:
         }
 #endif
 
-        // Otherwise use the software renderer.
         if (renderer_) {
             renderer_->begin_frame(
                 camera_,
@@ -192,7 +321,6 @@ public:
     }
 
     void onShutdown() override {
-        // Destroy the renderer before its associated window.
 #ifdef _WIN32
         gpu_renderer_.reset();
 #endif
@@ -201,18 +329,107 @@ public:
         window_.reset();
 
         engine().logger().info(
-            "Sao-2X 3D rendering demonstration stopped."
+            "Sao-2X Input System demonstration stopped."
         );
     }
 
 private:
+    void configure_input() {
+        auto& input = engine().input();
+
+        // Keyboard movement bindings.
+        input.bind_key("MoveLeft", sao::KeyCode::Left);
+        input.bind_key("MoveRight", sao::KeyCode::Right);
+        input.bind_key("MoveUp", sao::KeyCode::Up);
+        input.bind_key("MoveDown", sao::KeyCode::Down);
+
+        // Controller movement bindings.
+        input.bind_controller_button(
+            "MoveLeft",
+            sao::ControllerButton::DPadLeft
+        );
+
+        input.bind_controller_button(
+            "MoveRight",
+            sao::ControllerButton::DPadRight
+        );
+
+        input.bind_controller_button(
+            "MoveUp",
+            sao::ControllerButton::DPadUp
+        );
+
+        input.bind_controller_button(
+            "MoveDown",
+            sao::ControllerButton::DPadDown
+        );
+
+        engine().logger().info(
+            "Input mappings configured."
+        );
+    }
+
+    void reset_cube() {
+        cube_transform_.position = {0.0f, 0.0f, 0.0f};
+        cube_transform_.rotation = {0.0f, 0.0f, 0.0f};
+    }
+
+    void change_cube_color() {
+        color_index_ = (color_index_ + 1) % 4;
+
+        switch (color_index_) {
+            case 0:
+                material_.diffuse = {0.2f, 0.55f, 0.95f};
+                break;
+
+            case 1:
+                material_.diffuse = {0.95f, 0.25f, 0.2f};
+                break;
+
+            case 2:
+                material_.diffuse = {0.2f, 0.9f, 0.35f};
+                break;
+
+            case 3:
+                material_.diffuse = {0.9f, 0.75f, 0.15f};
+                break;
+        }
+    }
+
+    void print_controls() {
+        std::cout
+            << "\n"
+            << "========================================\n"
+            << "       SAO-2X INPUT SYSTEM TEST\n"
+            << "========================================\n"
+            << "\n"
+            << "KEYBOARD\n"
+            << "  W / A / S / D  Rotate cube\n"
+            << "  Arrow keys     Move cube\n"
+            << "  Space          Reset cube\n"
+            << "  Escape         Exit demo\n"
+            << "\n"
+            << "MOUSE\n"
+            << "  Left click     Change cube color\n"
+            << "  Right click    Reset cube\n"
+            << "\n"
+            << "CONTROLLER\n"
+            << "  D-Pad          Move cube\n"
+            << "  A              Change cube color\n"
+            << "  B              Reset cube\n"
+            << "\n"
+            << "TOUCHSCREEN\n"
+            << "  Touch screen   Detect touch activity\n"
+            << "\n"
+            << "========================================\n"
+            << std::endl;
+    }
+
     std::unique_ptr<sao::Window> window_;
 
-    // Software renderer, used as the cross-platform fallback.
     std::unique_ptr<sao::Renderer3D> renderer_;
 
 #ifdef _WIN32
-    // Windows-only OpenGL renderer.
     std::unique_ptr<sao::OpenGLRenderer3D> gpu_renderer_;
 #endif
 
@@ -220,6 +437,11 @@ private:
     sao::Mesh cube_;
     sao::Transform3D cube_transform_;
     sao::Material material_;
+
+    int color_index_ = 0;
+
+    bool touch_detected_last_frame_ = false;
+    bool controller_detected_last_frame_ = false;
 };
 
 int main() {
@@ -227,7 +449,7 @@ int main() {
 
     sao::EngineConfig config;
 
-    config.application_name = "Sao-2X 3D Renderer";
+    config.application_name = "Sao-2X Input System Test";
     config.log_level = sao::LogLevel::Debug;
     config.enable_console_logging = true;
     config.enable_file_logging = false;
