@@ -337,38 +337,23 @@ private:
     void configure_input() {
         auto& input = engine().input();
 
-        // Keyboard movement bindings.
+        input.bind_axis_keys(
+            "MoveHorizontal",
+            sao::KeyCode::Left,
+            sao::KeyCode::Right
+        );
+
+        input.bind_axis_keys(
+            "MoveVertical",
+            sao::KeyCode::Down,
+            sao::KeyCode::Up
+        );
+
         input.bind_key("MoveLeft", sao::KeyCode::Left);
         input.bind_key("MoveRight", sao::KeyCode::Right);
         input.bind_key("MoveUp", sao::KeyCode::Up);
         input.bind_key("MoveDown", sao::KeyCode::Down);
-
-        // Controller movement bindings.
-        input.bind_controller_button(
-            "MoveLeft",
-            sao::ControllerButton::DPadLeft
-        );
-
-        input.bind_controller_button(
-            "MoveRight",
-            sao::ControllerButton::DPadRight
-        );
-
-        input.bind_controller_button(
-            "MoveUp",
-            sao::ControllerButton::DPadUp
-        );
-
-        input.bind_controller_button(
-            "MoveDown",
-            sao::ControllerButton::DPadDown
-        );
-
-        engine().logger().info(
-            "Input mappings configured."
-        );
     }
-
     void reset_cube() {
         cube_transform_.position = {0.0f, 0.0f, 0.0f};
         cube_transform_.rotation = {0.0f, 0.0f, 0.0f};
@@ -423,27 +408,6 @@ private:
             << "\n"
             << "========================================\n"
             << std::endl;
-    }
-
-    void configure_input() {
-        auto& input = engine().input();
-
-        input.bind_axis_keys(
-            "MoveHorizontal",
-            sao::KeyCode::Left,
-            sao::KeyCode::Right
-        );
-
-        input.bind_axis_keys(
-            "MoveVertical",
-            sao::KeyCode::Down,
-            sao::KeyCode::Up
-        );
-
-        input.bind_key("MoveLeft", sao::KeyCode::Left);
-        input.bind_key("MoveRight", sao::KeyCode::Right);
-        input.bind_key("MoveUp", sao::KeyCode::Up);
-        input.bind_key("MoveDown", sao::KeyCode::Down);
     }
 
     std::unique_ptr<sao::Window> window_;
