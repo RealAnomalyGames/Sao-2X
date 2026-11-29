@@ -26,6 +26,8 @@ public:
 
         window_ = engine().platform().create_window();
 
+        configure_input();
+
         if (!window_) {
             engine().logger().error(
                 "Failed to create the application window."
