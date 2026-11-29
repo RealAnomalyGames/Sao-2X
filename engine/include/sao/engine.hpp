@@ -5,6 +5,7 @@
 #include "sao/logger.hpp"
 #include "sao/platform.hpp"
 #include "sao/memory/memory_manager.hpp"
+#include "sao/input/input_manager.hpp"
 
 namespace sao {
 
@@ -40,6 +41,10 @@ public:
         return memory_manager_;
     }
 
+    InputManager& input() noexcept {
+        return input_manager_;
+    }
+
 private:
     EngineState state_ = EngineState::Created;
 
@@ -49,6 +54,8 @@ private:
     Platform platform_;
 
     MemoryManager memory_manager_;
+
+    InputManager input_manager_;
 };
 
 }
