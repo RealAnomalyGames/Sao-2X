@@ -144,23 +144,23 @@ public:
         // Keyboard input
         // -------------------------------------------------
 
-        if (input.is_key_down(sao::KeyCode::W)) {
+        if (input.key_down(sao::KeyCode::W)) {
             cube_transform_.rotation.x -= delta_time;
         }
 
-        if (input.is_key_down(sao::KeyCode::S)) {
+        if (input.key_down(sao::KeyCode::S)) {
             cube_transform_.rotation.x += delta_time;
         }
 
-        if (input.is_key_down(sao::KeyCode::A)) {
+        if (input.key_down(sao::KeyCode::A)) {
             cube_transform_.rotation.y -= delta_time;
         }
 
-        if (input.is_key_down(sao::KeyCode::D)) {
+        if (input.key_down(sao::KeyCode::D)) {
             cube_transform_.rotation.y += delta_time;
         }
 
-        if (input.was_key_pressed(sao::KeyCode::Space)) {
+        if (input.key_pressed(sao::KeyCode::Space)) {
             reset_cube();
 
             engine().logger().info(
@@ -168,7 +168,7 @@ public:
             );
         }
 
-        if (input.was_key_pressed(sao::KeyCode::Escape)) {
+        if (input.key_pressed(sao::KeyCode::Escape)) {
             requestStop();
         }
 
@@ -176,19 +176,19 @@ public:
         // Input mapping
         // -------------------------------------------------
 
-        if (input.is_action_down("MoveLeft")) {
+        if (input.is_action_pressed("MoveLeft")) {
             cube_transform_.position.x -= delta_time * 2.0f;
         }
 
-        if (input.is_action_down("MoveRight")) {
+        if (input.is_action_pressed("MoveRight")) {
             cube_transform_.position.x += delta_time * 2.0f;
         }
 
-        if (input.is_action_down("MoveUp")) {
+        if (input.is_action_pressed("MoveUp")) {
             cube_transform_.position.y += delta_time * 2.0f;
         }
 
-        if (input.is_action_down("MoveDown")) {
+        if (input.is_action_pressed("MoveDown")) {
             cube_transform_.position.y -= delta_time * 2.0f;
         }
 
@@ -196,7 +196,7 @@ public:
         // Mouse input
         // -------------------------------------------------
 
-        if (input.was_mouse_button_pressed(
+        if (input.mouse_button_pressed(
                 sao::MouseButton::Left
             )) {
             change_cube_color();
@@ -206,7 +206,7 @@ public:
             );
         }
 
-        if (input.was_mouse_button_pressed(
+        if (input.mouse_button_pressed(
                 sao::MouseButton::Right
             )) {
             reset_cube();
@@ -247,7 +247,7 @@ public:
                 );
             }
 
-            if (input.was_controller_button_pressed(
+            if (input.controller_button_down(
                     0,
                     sao::ControllerButton::A
                 )) {
@@ -258,7 +258,7 @@ public:
                 );
             }
 
-            if (input.is_controller_button_down(
+            if (input.controller_button_down(
                     0,
                     sao::ControllerButton::B
                 )) {
@@ -443,6 +443,27 @@ private:
     bool touch_detected_last_frame_ = false;
     bool controller_detected_last_frame_ = false;
 };
+
+void configure_input() {
+    auto& input = engine().input();
+
+    input.bind_axis_keys(
+        "MoveHorizontal",
+        sao::KeyCode::Left,
+        sao::KeyCode::Right
+    );
+
+    input.bind_axis_keys(
+        "MoveVertical",
+        sao::KeyCode::Down,
+        sao::KeyCode::Up
+    );
+
+    input.bind_key("MoveLeft", sao::KeyCode::Left);
+    input.bind_key("MoveRight", sao::KeyCode::Right);
+    input.bind_key("MoveUp", sao::KeyCode::Up);
+    input.bind_key("MoveDown", sao::KeyCode::Down);
+}
 
 int main() {
     Sao2XDemo application;
