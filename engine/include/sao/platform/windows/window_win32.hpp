@@ -2,6 +2,7 @@
 #pragma once
 
 #include "sao/window.hpp"
+#include "sao/input/input_manager.hpp"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -54,6 +55,8 @@ public:
         int height
     ) override;
 
+    void set_input_manager(InputManager* input) noexcept override;
+
 private:
     static std::wstring to_wide(const std::string& value);
 
@@ -76,6 +79,8 @@ private:
     DWORD previous_extended_style_ = 0;
 
     WINDOWPLACEMENT previous_placement_{};
+
+    InputManager* input_manager_ = nullptr;
 };
 
 } // namespace sao
