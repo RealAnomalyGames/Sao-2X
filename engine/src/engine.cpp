@@ -1,4 +1,3 @@
-
 #include "sao/engine.hpp"
 #include "sao/error.hpp"
 
@@ -34,11 +33,20 @@ void Engine::initialize(const EngineConfig& config) {
             config_.log_file
         );
 
+        if (!audio_manager_.initialize()) {
+            throw EngineError(
+                ErrorCode::InitializationFailed,
+                "Audio system initialization failed."
+            );
+        }
+
+        logger_.info("Sao-2X audio system initialized.");
         logger_.info("Sao-2X engine initialized.");
 
         state_ = EngineState::Initialized;
     }
     catch (...) {
+        audio_manager_.shutdown();
         platform_.shutdown();
         throw;
     }
@@ -50,6 +58,8 @@ void Engine::shutdown() {
     }
 
     logger_.info("Shutting down Sao-2X.");
+
+    audio_manager_.shutdown();
 
     logger_.shutdown();
     platform_.shutdown();
