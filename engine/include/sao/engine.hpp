@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "sao/config.hpp"
@@ -6,6 +5,7 @@
 #include "sao/platform.hpp"
 #include "sao/memory/memory_manager.hpp"
 #include "sao/input/input_manager.hpp"
+#include "sao/audio/audio_manager.hpp"
 
 namespace sao {
 
@@ -45,6 +45,10 @@ public:
         return input_manager_;
     }
 
+    AudioManager& audio() noexcept {
+        return audio_manager_;
+    }
+
 private:
     EngineState state_ = EngineState::Created;
 
@@ -54,8 +58,8 @@ private:
     Platform platform_;
 
     MemoryManager memory_manager_;
-
     InputManager input_manager_;
+    AudioManager audio_manager_;
 };
 
 }
