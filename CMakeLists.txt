@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.21)
 
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION"
@@ -21,6 +20,25 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(CTest)
 include(GNUInstallDirs)
+include(FetchContent)
+
+# --------------------------------------------------
+# Audio Dependency: miniaudio
+# --------------------------------------------------
+
+FetchContent_Declare(
+    miniaudio
+    GIT_REPOSITORY https://github.com/mackron/miniaudio.git
+    GIT_TAG 0.11.26
+)
+
+FetchContent_GetProperties(miniaudio)
+
+if(NOT miniaudio_POPULATED)
+    FetchContent_Populate(miniaudio)
+endif()
+
+find_package(Threads REQUIRED)
 
 # --------------------------------------------------
 # Engine Sources
@@ -41,18 +59,24 @@ set(SAO2X_SOURCES
 
     engine/src/window.cpp
     engine/src/display.cpp
-    
+
     engine/src/rendering/texture.cpp
     engine/src/rendering/renderer2d.cpp
     engine/src/rendering/model.cpp
     engine/src/rendering/renderer3d.cpp
-    
+
     engine/src/rendering/graphics_device.cpp
     engine/src/rendering/shader.cpp
     engine/src/rendering/shader_program.cpp
-    
+
     # Milestone 08: Input System
     engine/src/input/input_manager.cpp
+
+    # Milestone 09: Audio System
+    engine/src/audio/audio_clip.cpp
+    engine/src/audio/audio_channel.cpp
+    engine/src/audio/audio_manager.cpp
+    engine/src/audio/miniaudio_impl.cpp
 )
 
 # --------------------------------------------------
@@ -85,12 +109,24 @@ target_include_directories(sao2x
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/engine/include>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+
+    PRIVATE
+        "${miniaudio_SOURCE_DIR}"
 )
 
 target_compile_definitions(sao2x
     PUBLIC
         SAO2X_VERSION="${PROJECT_VERSION}"
 )
+
+target_link_libraries(sao2x PRIVATE
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
+)
+
+if(UNIX AND NOT APPLE)
+    target_link_libraries(sao2x PRIVATE m)
+endif()
 
 # Windows API dependencies
 if(WIN32)
