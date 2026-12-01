@@ -10,7 +10,11 @@
 #include "sao/rendering/graphics_device.hpp"
 #include "sao/rendering/texture_sampler.hpp"
 #include "sao/rendering/render_state.hpp"
+#include "sao/audio/audio_manager.hpp"
 
+#include <cstdint>
+#include <fstream>
+#include <cmath>
 #include <string>
 #include <vector>
 #include <memory>
@@ -682,6 +686,180 @@ void test_graphics_system() {
     }
 }
 
+void write_test_wav(const std::filesystem::path& path) {
+    constexpr std::uint32_t sample_rate = 44100;
+    constexpr std::uint16_t channels = 1;
+    constexpr std::uint16_t bits_per_sample = 16;
+    constexpr std::uint32_t duration_seconds = 1;
+
+    constexpr std::uint32_t bytes_per_sample =
+        bits_per_sample / 8;
+
+    constexpr std::uint32_t data_size =
+        sample_rate *
+        channels *
+        bytes_per_sample *
+        duration_seconds;
+
+    std::ofstream file(path, std::ios::binary);
+
+    if (!file) {
+        throw std::runtime_error(
+            "Could not create audio test WAV."
+        );
+    }
+
+    auto write_u16 = [&file](std::uint16_t value) {
+        file.put(static_cast<char>(value & 0xFF));
+        file.put(static_cast<char>((value >> 8) & 0xFF));
+    };
+
+    auto write_u32 = [&file](std::uint32_t value) {
+        file.put(static_cast<char>(value & 0xFF));
+        file.put(static_cast<char>((value >> 8) & 0xFF));
+        file.put(static_cast<char>((value >> 16) & 0xFF));
+        file.put(static_cast<char>((value >> 24) & 0xFF));
+    };
+
+    file.write("RIFF", 4);
+    write_u32(36 + data_size);
+    file.write("WAVE", 4);
+
+    file.write("fmt ", 4);
+    write_u32(16);
+    write_u16(1);
+    write_u16(channels);
+    write_u32(sample_rate);
+    write_u32(sample_rate * channels * bytes_per_sample);
+    write_u16(channels * bytes_per_sample);
+    write_u16(bits_per_sample);
+
+    file.write("data", 4);
+    write_u32(data_size);
+
+    for (std::uint32_t i = 0; i < sample_rate; ++i) {
+        const float time =
+            static_cast<float>(i) /
+            static_cast<float>(sample_rate);
+
+        const float sample =
+            std::sin(2.0f * 3.14159265f * 440.0f * time);
+
+        const auto pcm = static_cast<std::int16_t>(
+            sample * 12000.0f
+        );
+
+        write_u16(static_cast<std::uint16_t>(pcm));
+    }
+}
+
+void test_audio_system() {
+    std::cout << "[TEST] Audio System\n";
+
+    sao::AudioManager audio;
+
+    if (!audio.initialize()) {
+        throw std::runtime_error(
+            "Audio manager initialization failed."
+        );
+    }
+
+    if (!audio.is_initialized()) {
+        throw std::runtime_error(
+            "Audio manager initialization state is incorrect."
+        );
+    }
+
+    // The audio device should remain unopened until playback.
+    if (audio.is_device_ready()) {
+        throw std::runtime_error(
+            "Audio device was opened before playback was requested."
+        );
+    }
+
+    const auto test_directory =
+        sao::FileSystem::current_directory() / "sao2x_audio_test";
+
+    sao::FileSystem::create_directories(test_directory);
+
+    const auto test_file = test_directory / "tone.wav";
+
+    write_test_wav(test_file);
+
+    auto clip = audio.load(test_file.string());
+
+    if (!clip) {
+        throw std::runtime_error(
+            "Audio clip loading failed."
+        );
+    }
+
+    if (clip->duration() < 0.9f ||
+        clip->duration() > 1.1f) {
+        throw std::runtime_error(
+            "Audio clip duration is incorrect."
+        );
+    }
+
+    // Loading the same path should reuse the cached clip.
+    auto cached_clip = audio.load(test_file.string());
+
+    if (clip != cached_clip) {
+        throw std::runtime_error(
+            "Audio clip caching failed."
+        );
+    }
+
+    if (audio.cached_clip_count() != 1) {
+        throw std::runtime_error(
+            "Audio cache count is incorrect."
+        );
+    }
+
+    // Test volume controls.
+    audio.set_master_volume(0.5f);
+    audio.set_music_volume(0.6f);
+    audio.set_sound_effect_volume(0.8f);
+
+    if (audio.master_volume() != 0.5f ||
+        audio.music_volume() != 0.6f ||
+        audio.sound_effect_volume() != 0.8f) {
+        throw std::runtime_error(
+            "Audio volume controls failed."
+        );
+    }
+
+    // Test volume clamping.
+    audio.set_master_volume(2.0f);
+
+    if (audio.master_volume() != 1.0f) {
+        throw std::runtime_error(
+            "Audio volume clamping failed."
+        );
+    }
+
+    audio.set_master_volume(0.5f);
+
+    audio.clear_cache();
+
+    if (audio.cached_clip_count() != 0) {
+        throw std::runtime_error(
+            "Audio cache clearing failed."
+        );
+    }
+
+    audio.shutdown();
+
+    if (audio.is_initialized()) {
+        throw std::runtime_error(
+            "Audio manager shutdown failed."
+        );
+    }
+
+    sao::FileSystem::remove_file(test_file);
+    sao::FileSystem::remove_directory(test_directory);
+}
+
 int main() {
     try {
         test_resource_manager();
@@ -691,6 +869,7 @@ int main() {
         test_filesystem();
         test_3d_rendering_foundation();
         test_graphics_system();
+        test_audio_system();
 
         return 0;
     }
