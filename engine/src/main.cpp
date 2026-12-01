@@ -4,6 +4,7 @@
 
 #include "sao/application.hpp"
 #include "sao/input/input_manager.hpp"
+#include "sao/audio/audio_manager.hpp"
 
 #include "sao/rendering/renderer3d.hpp"
 #include "sao/rendering/mesh.hpp"
@@ -33,6 +34,26 @@ public:
 
             requestStop();
             return;
+        }
+
+        try {
+            music_clip_ = engine().audio().load(
+                "assets/audio/music.wav"
+            );
+
+            effect_clip_ = engine().audio().load(
+                "assets/audio/effect.wav"
+            );
+
+            engine().logger().info(
+                "Audio demonstration clips loaded."
+            );
+        }
+        catch (const std::exception& error) {
+            engine().logger().warning(
+                std::string("Audio demo clips unavailable: ") +
+                error.what()
+            );
         }
 
         // Connect the window to the engine input manager.
@@ -170,6 +191,56 @@ public:
 
         if (input.key_pressed(sao::KeyCode::Escape)) {
             requestStop();
+        }
+
+        // -------------------------------------------------
+        // Audio input
+        // -------------------------------------------------
+
+        if (input.key_pressed(sao::KeyCode::M)) {
+            if (music_channel_.is_playing()) {
+                engine().audio().pause_music();
+
+                engine().logger().info(
+                    "Music paused."
+                );
+            } else if (music_channel_.is_valid()) {
+                engine().audio().resume_music();
+
+                engine().logger().info(
+                    "Music resumed."
+                );
+            } else if (music_clip_) {
+                music_channel_ = engine().audio().play_music(
+                    music_clip_,
+                    true
+                );
+
+                engine().logger().info(
+                    "Music started."
+                );
+            }
+        }
+
+        if (input.key_pressed(sao::KeyCode::F)) {
+            if (effect_clip_) {
+                effect_channel_ = engine().audio().play(
+                    effect_clip_,
+                    sao::AudioBus::SoundEffect
+                );
+
+                engine().logger().info(
+                    "Sound effect played."
+                );
+            }
+        }
+
+        if (input.key_pressed(sao::KeyCode::X)) {
+            engine().audio().stop_music();
+
+            engine().logger().info(
+                "Music stopped."
+            );
         }
 
         // -------------------------------------------------
@@ -407,12 +478,23 @@ private:
             << "  Touch screen   Detect touch activity\n"
             << "\n"
             << "========================================\n"
+            << "\n"
+            << "AUDIO\n"
+            << "  M              Play / pause music\n"
+            << "  F              Play sound effect\n"
+            << "  X              Stop music\n"
             << std::endl;
     }
 
     std::unique_ptr<sao::Window> window_;
 
     std::unique_ptr<sao::Renderer3D> renderer_;
+
+    std::shared_ptr<sao::AudioClip> music_clip_;
+    std::shared_ptr<sao::AudioClip> effect_clip_;
+
+    sao::AudioChannel music_channel_;
+    sao::AudioChannel effect_channel_;
 
 #ifdef _WIN32
     std::unique_ptr<sao::OpenGLRenderer3D> gpu_renderer_;
