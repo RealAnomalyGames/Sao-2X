@@ -1,6 +1,8 @@
+
 #include <iostream>
 #include <memory>
 #include <string>
+#include <exception>
 
 #include "sao/application.hpp"
 #include "sao/input/input_manager.hpp"
@@ -22,7 +24,7 @@ class Sao2XDemo final : public sao::Application {
 public:
     void onInitialize() override {
         engine().logger().info(
-            "Initializing Sao-2X Input System demonstration."
+            "Initializing Sao-2X demonstration."
         );
 
         window_ = engine().platform().create_window();
@@ -36,27 +38,8 @@ public:
             return;
         }
 
-        try {
-            music_clip_ = engine().audio().load(
-                "assets/audio/music.wav"
-            );
+        load_audio_demo();
 
-            effect_clip_ = engine().audio().load(
-                "assets/audio/effect.wav"
-            );
-
-            engine().logger().info(
-                "Audio demonstration clips loaded."
-            );
-        }
-        catch (const std::exception& error) {
-            engine().logger().warning(
-                std::string("Audio demo clips unavailable: ") +
-                error.what()
-            );
-        }
-
-        // Connect the window to the engine input manager.
         window_->set_input_manager(&engine().input());
 
         configure_input();
@@ -139,7 +122,7 @@ public:
         }
 
         engine().logger().info(
-            "Input System demonstration initialized."
+            "Sao-2X demonstration initialized."
         );
 
         print_controls();
@@ -151,7 +134,6 @@ public:
             return;
         }
 
-        // Process native window events.
         window_->poll_events();
 
         if (!window_->is_open()) {
@@ -161,9 +143,7 @@ public:
 
         auto& input = engine().input();
 
-        // -------------------------------------------------
         // Keyboard input
-        // -------------------------------------------------
 
         if (input.key_down(sao::KeyCode::W)) {
             cube_transform_.rotation.x -= delta_time;
@@ -193,45 +173,84 @@ public:
             requestStop();
         }
 
-        // -------------------------------------------------
         // Audio input
-        // -------------------------------------------------
 
         if (input.key_pressed(sao::KeyCode::M)) {
-            if (music_channel_.is_playing()) {
-                engine().audio().pause_music();
+            if (!music_clip_) {
+                engine().logger().warning(
+                    "Music cannot play: music.wav was not loaded."
+                );
+            } else {
+                try {
+                    if (music_channel_.is_playing()) {
+                        engine().audio().pause_music();
 
-                engine().logger().info(
-                    "Music paused."
-                );
-            } else if (music_channel_.is_valid()) {
-                engine().audio().resume_music();
+                        engine().logger().info(
+                            "Music pause requested."
+                        );
+                    } else if (music_channel_.is_valid()) {
+                        engine().audio().resume_music();
 
-                engine().logger().info(
-                    "Music resumed."
-                );
-            } else if (music_clip_) {
-                music_channel_ = engine().audio().play_music(
-                    music_clip_,
-                    true
-                );
+                        engine().logger().info(
+                            "Music resume requested."
+                        );
+                    } else {
+                        music_channel_ =
+                            engine().audio().play_music(
+                                music_clip_,
+                                true
+                            );
 
-                engine().logger().info(
-                    "Music started."
-                );
+                        engine().logger().info(
+                            "Music playback requested."
+                        );
+                    }
+
+                    engine().logger().info(
+                        std::string("Audio device ready: ") +
+                        (engine().audio().is_device_ready()
+                            ? "yes"
+                            : "no")
+                    );
+                }
+                catch (const std::exception& error) {
+                    engine().logger().error(
+                        std::string("Music playback failed: ") +
+                        error.what()
+                    );
+                }
             }
         }
 
         if (input.key_pressed(sao::KeyCode::F)) {
-            if (effect_clip_) {
-                effect_channel_ = engine().audio().play(
-                    effect_clip_,
-                    sao::AudioBus::SoundEffect
+            if (!effect_clip_) {
+                engine().logger().warning(
+                    "Sound effect cannot play: effect.wav was not loaded."
                 );
+            } else {
+                try {
+                    effect_channel_ = engine().audio().play(
+                        effect_clip_,
+                        sao::AudioBus::SoundEffect
+                    );
 
-                engine().logger().info(
-                    "Sound effect played."
-                );
+                    engine().logger().info(
+                        "Sound-effect playback requested."
+                    );
+
+                    engine().logger().info(
+                        std::string("Audio device ready: ") +
+                        (engine().audio().is_device_ready()
+                            ? "yes"
+                            : "no")
+                    );
+                }
+                catch (const std::exception& error) {
+                    engine().logger().error(
+                        std::string("Sound-effect playback failed: ") +
+                        error.what()
+                    );
+                }
             }
         }
 
@@ -239,13 +258,11 @@ public:
             engine().audio().stop_music();
 
             engine().logger().info(
-                "Music stopped."
+                "Music stop requested."
             );
         }
 
-        // -------------------------------------------------
         // Input mapping
-        // -------------------------------------------------
 
         if (input.is_action_pressed("MoveLeft")) {
             cube_transform_.position.x -= delta_time * 2.0f;
@@ -263,13 +280,9 @@ public:
             cube_transform_.position.y -= delta_time * 2.0f;
         }
 
-        // -------------------------------------------------
         // Mouse input
-        // -------------------------------------------------
 
-        if (input.mouse_button_pressed(
-                sao::MouseButton::Left
-            )) {
+        if (input.mouse_button_pressed(sao::MouseButton::Left)) {
             change_cube_color();
 
             engine().logger().info(
@@ -277,9 +290,7 @@ public:
             );
         }
 
-        if (input.mouse_button_pressed(
-                sao::MouseButton::Right
-            )) {
+        if (input.mouse_button_pressed(sao::MouseButton::Right)) {
             reset_cube();
 
             engine().logger().info(
@@ -287,9 +298,7 @@ public:
             );
         }
 
-        // -------------------------------------------------
         // Touchscreen input
-        // -------------------------------------------------
 
         const auto touch_count = input.touch_count();
 
@@ -307,9 +316,7 @@ public:
 
         touch_detected_last_frame_ = touch_count > 0;
 
-        // -------------------------------------------------
         // Controller input
-        // -------------------------------------------------
 
         if (input.controller_connected(0)) {
             if (!controller_detected_last_frame_) {
@@ -347,9 +354,7 @@ public:
             controller_detected_last_frame_ = false;
         }
 
-        // -------------------------------------------------
         // Rendering
-        // -------------------------------------------------
 
         const sao::Color3 clear_color{
             0.08f,
@@ -400,11 +405,63 @@ public:
         window_.reset();
 
         engine().logger().info(
-            "Sao-2X Input System demonstration stopped."
+            "Sao-2X demonstration stopped."
         );
     }
 
 private:
+    void load_audio_demo() {
+        engine().logger().info(
+            "Loading audio demonstration files."
+        );
+
+        try {
+            music_clip_ = engine().audio().load(
+                "assets/audio/music.wav"
+            );
+
+            engine().logger().info(
+                "Music file loaded successfully."
+            );
+        }
+        catch (const std::exception& error) {
+            engine().logger().error(
+                std::string("Music file loading failed: ") +
+                error.what()
+            );
+        }
+
+        try {
+            effect_clip_ = engine().audio().load(
+                "assets/audio/effect.wav"
+            );
+
+            engine().logger().info(
+                "Sound-effect file loaded successfully."
+            );
+        }
+        catch (const std::exception& error) {
+            engine().logger().error(
+                std::string("Sound-effect file loading failed: ") +
+                error.what()
+            );
+        }
+
+        engine().logger().info(
+            std::string("Music loaded: ") +
+            (music_clip_ ? "yes" : "no")
+        );
+
+        engine().logger().info(
+            std::string("Sound effect loaded: ") +
+            (effect_clip_ ? "yes" : "no")
+        );
+
+        engine().logger().info(
+            "Audio device will initialize when playback is requested."
+        );
+    }
+
     void configure_input() {
         auto& input = engine().input();
 
@@ -425,6 +482,7 @@ private:
         input.bind_key("MoveUp", sao::KeyCode::Up);
         input.bind_key("MoveDown", sao::KeyCode::Down);
     }
+
     void reset_cube() {
         cube_transform_.position = {0.0f, 0.0f, 0.0f};
         cube_transform_.rotation = {0.0f, 0.0f, 0.0f};
@@ -456,7 +514,7 @@ private:
         std::cout
             << "\n"
             << "========================================\n"
-            << "       SAO-2X INPUT SYSTEM TEST\n"
+            << "          SAO-2X ENGINE TEST\n"
             << "========================================\n"
             << "\n"
             << "KEYBOARD\n"
@@ -477,17 +535,16 @@ private:
             << "TOUCHSCREEN\n"
             << "  Touch screen   Detect touch activity\n"
             << "\n"
-            << "========================================\n"
-            << "\n"
             << "AUDIO\n"
             << "  M              Play / pause music\n"
             << "  F              Play sound effect\n"
             << "  X              Stop music\n"
+            << "\n"
+            << "========================================\n"
             << std::endl;
     }
 
     std::unique_ptr<sao::Window> window_;
-
     std::unique_ptr<sao::Renderer3D> renderer_;
 
     std::shared_ptr<sao::AudioClip> music_clip_;
@@ -516,7 +573,7 @@ int main() {
 
     sao::EngineConfig config;
 
-    config.application_name = "Sao-2X Input System Test";
+    config.application_name = "Sao-2X Audio System Test";
     config.log_level = sao::LogLevel::Debug;
     config.enable_console_logging = true;
     config.enable_file_logging = false;
