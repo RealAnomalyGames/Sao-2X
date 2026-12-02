@@ -1,9 +1,11 @@
+
 #include "sao/audio/audio_manager.hpp"
 
 #include <miniaudio.h>
 
 #include <algorithm>
 #include <filesystem>
+#include <iostream>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -15,6 +17,20 @@ namespace {
 
 float clamp_volume(float value) {
     return std::clamp(value, 0.0f, 1.0f);
+}
+
+void report_audio_result(const char* operation, ma_result result) {
+    std::cerr
+        << "[Sao-2X Audio] "
+        << operation
+        << ": "
+        << (result == MA_SUCCESS ? "SUCCESS" : "FAILED")
+        << " (code "
+        << static_cast<int>(result)
+        << ": "
+        << ma_result_description(result)
+        << ")"
+        << std::endl;
 }
 
 }
@@ -63,10 +79,22 @@ AudioManager::~AudioManager() {
 
 bool AudioManager::initialize() {
     if (impl_->initialized) {
+        std::cerr
+            << "[Sao-2X Audio] Audio manager already initialized."
+            << std::endl;
         return true;
     }
 
     impl_->initialized = true;
+
+    std::cerr
+        << "[Sao-2X Audio] Audio manager initialized."
+        << std::endl;
+
+    std::cerr
+        << "[Sao-2X Audio] Output device initialization is deferred "
+        << "until the first playback request."
+        << std::endl;
 
     return true;
 }
@@ -75,6 +103,10 @@ void AudioManager::shutdown() {
     if (!impl_ || !impl_->initialized) {
         return;
     }
+
+    std::cerr
+        << "[Sao-2X Audio] Shutting down audio manager."
+        << std::endl;
 
     for (auto& entry : impl_->channels) {
         if (entry.second.sound) {
@@ -88,6 +120,10 @@ void AudioManager::shutdown() {
     if (impl_->device_ready) {
         ma_engine_uninit(&impl_->engine);
         impl_->device_ready = false;
+
+        std::cerr
+            << "[Sao-2X Audio] Audio device shut down."
+            << std::endl;
     }
 
     impl_->clips.clear();
@@ -108,13 +144,27 @@ bool AudioManager::ensure_device() {
     }
 
     if (!impl_->initialized) {
+        std::cerr
+            << "[Sao-2X Audio] ERROR: Cannot initialize output device. "
+            << "Audio manager is not initialized."
+            << std::endl;
         return false;
     }
+
+    std::cerr
+        << "[Sao-2X Audio] Initializing default playback device..."
+        << std::endl;
 
     const ma_result result =
         ma_engine_init(nullptr, &impl_->engine);
 
+    report_audio_result("Audio device initialization", result);
+
     if (result != MA_SUCCESS) {
+        std::cerr
+            << "[Sao-2X Audio] ERROR: Audio playback is unavailable."
+            << " Check the Windows playback device and audio settings."
+            << std::endl;
         return false;
     }
 
@@ -124,6 +174,10 @@ bool AudioManager::ensure_device() {
         &impl_->engine,
         impl_->config.master_volume
     );
+
+    std::cerr
+        << "[Sao-2X Audio] Audio device is ready."
+        << std::endl;
 
     return true;
 }
@@ -148,10 +202,19 @@ std::shared_ptr<AudioClip> AudioManager::load(
 
     const std::string key = absolute_path.string();
 
+    std::cerr
+        << "[Sao-2X Audio] Loading audio file: "
+        << key
+        << std::endl;
+
     auto cached = impl_->clips.find(key);
 
     if (cached != impl_->clips.end()) {
         if (auto existing = cached->second.lock()) {
+            std::cerr
+                << "[Sao-2X Audio] Using cached audio clip: "
+                << key
+                << std::endl;
             return existing;
         }
     }
@@ -165,6 +228,13 @@ std::shared_ptr<AudioClip> AudioManager::load(
     );
 
     if (result != MA_SUCCESS) {
+        report_audio_result("WAV/audio file decoding", result);
+
+        std::cerr
+            << "[Sao-2X Audio] ERROR: Could not decode file: "
+            << key
+            << std::endl;
+
         throw std::runtime_error(
             "Could not load audio file: " + key
         );
@@ -199,6 +269,9 @@ std::shared_ptr<AudioClip> AudioManager::load(
         duration =
             static_cast<float>(frames) /
             static_cast<float>(sample_rate);
+    } else {
+        report_audio_result("Reading audio duration", length_result);
+        report_audio_result("Reading audio format", format_result);
     }
 
     ma_decoder_uninit(&decoder);
@@ -209,11 +282,30 @@ std::shared_ptr<AudioClip> AudioManager::load(
 
     impl_->clips[key] = clip;
 
+    std::cerr
+        << "[Sao-2X Audio] Successfully loaded: "
+        << key
+        << std::endl
+        << "[Sao-2X Audio] Duration: "
+        << duration
+        << " seconds"
+        << std::endl
+        << "[Sao-2X Audio] Channels: "
+        << channels
+        << ", sample rate: "
+        << sample_rate
+        << " Hz"
+        << std::endl;
+
     return clip;
 }
 
 void AudioManager::clear_cache() {
     impl_->clips.clear();
+
+    std::cerr
+        << "[Sao-2X Audio] Audio clip cache cleared."
+        << std::endl;
 }
 
 std::size_t AudioManager::cached_clip_count() const noexcept {
@@ -238,6 +330,14 @@ AudioChannel AudioManager::play(
         );
     }
 
+    std::cerr
+        << "[Sao-2X Audio] Playback requested: "
+        << clip->path()
+        << " ("
+        << (bus == AudioBus::Music ? "Music" : "Sound Effect")
+        << ")"
+        << std::endl;
+
     if (!ensure_device()) {
         throw std::runtime_error(
             "Could not initialize the audio output device."
@@ -258,6 +358,8 @@ AudioChannel AudioManager::play(
         nullptr,
         sound.get()
     );
+
+    report_audio_result("Audio playback initialization", result);
 
     if (result != MA_SUCCESS) {
         throw std::runtime_error(
@@ -286,6 +388,11 @@ AudioChannel AudioManager::play(
 
     channel_play(id);
 
+    std::cerr
+        << "[Sao-2X Audio] Playback channel created. ID: "
+        << id
+        << std::endl;
+
     return AudioChannel(this, id);
 }
 
@@ -305,23 +412,40 @@ AudioChannel AudioManager::play_music(
     impl_->music_channel_id =
         impl_->next_channel_id - 1;
 
+    std::cerr
+        << "[Sao-2X Audio] Music playback configured. Looping: "
+        << (looping ? "yes" : "no")
+        << std::endl;
+
     return channel;
 }
 
 void AudioManager::pause_music() {
     if (impl_->music_channel_id != 0) {
+        std::cerr
+            << "[Sao-2X Audio] Music pause requested."
+            << std::endl;
+
         channel_pause(impl_->music_channel_id);
     }
 }
 
 void AudioManager::resume_music() {
     if (impl_->music_channel_id != 0) {
+        std::cerr
+            << "[Sao-2X Audio] Music resume requested."
+            << std::endl;
+
         channel_play(impl_->music_channel_id);
     }
 }
 
 void AudioManager::stop_music() {
     if (impl_->music_channel_id != 0) {
+        std::cerr
+            << "[Sao-2X Audio] Music stop requested."
+            << std::endl;
+
         channel_stop(impl_->music_channel_id);
         impl_->music_channel_id = 0;
     }
@@ -336,6 +460,11 @@ void AudioManager::set_master_volume(float volume) {
             impl_->config.master_volume
         );
     }
+
+    std::cerr
+        << "[Sao-2X Audio] Master volume: "
+        << impl_->config.master_volume
+        << std::endl;
 }
 
 void AudioManager::set_music_volume(float volume) {
@@ -346,6 +475,11 @@ void AudioManager::set_music_volume(float volume) {
             update_channel_volume(entry.first);
         }
     }
+
+    std::cerr
+        << "[Sao-2X Audio] Music volume: "
+        << impl_->config.music_volume
+        << std::endl;
 }
 
 void AudioManager::set_sound_effect_volume(float volume) {
@@ -356,6 +490,11 @@ void AudioManager::set_sound_effect_volume(float volume) {
             update_channel_volume(entry.first);
         }
     }
+
+    std::cerr
+        << "[Sao-2X Audio] Sound-effect volume: "
+        << impl_->config.sound_effect_volume
+        << std::endl;
 }
 
 float AudioManager::master_volume() const noexcept {
@@ -403,26 +542,51 @@ bool AudioManager::channel_playing(std::uint64_t id) const {
 void AudioManager::channel_play(std::uint64_t id) {
     auto it = impl_->channels.find(id);
 
-    if (it != impl_->channels.end() && it->second.sound) {
-        ma_sound_start(it->second.sound.get());
+    if (it == impl_->channels.end() || !it->second.sound) {
+        std::cerr
+            << "[Sao-2X Audio] ERROR: Cannot start playback. "
+            << "Channel "
+            << id
+            << " does not exist."
+            << std::endl;
+        return;
     }
+
+    const ma_result result =
+        ma_sound_start(it->second.sound.get());
+
+    report_audio_result("Starting audio playback", result);
 }
 
 void AudioManager::channel_pause(std::uint64_t id) {
     auto it = impl_->channels.find(id);
 
-    if (it != impl_->channels.end() && it->second.sound) {
-        ma_sound_stop(it->second.sound.get());
+    if (it == impl_->channels.end() || !it->second.sound) {
+        return;
     }
+
+    const ma_result result =
+        ma_sound_stop(it->second.sound.get());
+
+    report_audio_result("Stopping audio for pause request", result);
 }
 
 void AudioManager::channel_stop(std::uint64_t id) {
     auto it = impl_->channels.find(id);
 
-    if (it != impl_->channels.end() && it->second.sound) {
-        ma_sound_stop(it->second.sound.get());
-        ma_sound_seek_to_pcm_frame(it->second.sound.get(), 0);
+    if (it == impl_->channels.end() || !it->second.sound) {
+        return;
     }
+
+    const ma_result stop_result =
+        ma_sound_stop(it->second.sound.get());
+
+    report_audio_result("Stopping audio playback", stop_result);
+
+    const ma_result seek_result =
+        ma_sound_seek_to_pcm_frame(it->second.sound.get(), 0);
+
+    report_audio_result("Rewinding audio playback", seek_result);
 }
 
 void AudioManager::channel_set_volume(
