@@ -145,6 +145,10 @@ add_executable(sao2x_app
     engine/src/main.cpp
 )
 
+target_compile_definitions(sao2x PRIVATE
+    SAO2X_ASSET_DIR="${CMAKE_SOURCE_DIR}/assets"
+)
+
 set_target_properties(sao2x_app PROPERTIES
     OUTPUT_NAME "sao2x"
 )
