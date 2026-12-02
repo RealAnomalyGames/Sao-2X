@@ -20,6 +20,15 @@
 #include "sao/rendering/opengl_renderer3d.hpp"
 #endif
 
+#ifndef SAO2X_ASSET_DIR
+#define SAO2X_ASSET_DIR "assets"
+#endif
+
+static std::string audio_asset_path(const char* filename) {
+    return std::string(SAO2X_ASSET_DIR) +
+        "/audio/" + filename;
+}
+
 class Sao2XDemo final : public sao::Application {
 public:
     void onInitialize() override {
