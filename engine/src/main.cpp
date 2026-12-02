@@ -426,7 +426,7 @@ private:
 
         try {
             music_clip_ = engine().audio().load(
-                "assets/audio/music.wav"
+                audio_asset_path("music.wav")
             );
 
             engine().logger().info(
@@ -442,7 +442,7 @@ private:
 
         try {
             effect_clip_ = engine().audio().load(
-                "assets/audio/effect.wav"
+                audio_asset_path("effect.wav")
             );
 
             engine().logger().info(
