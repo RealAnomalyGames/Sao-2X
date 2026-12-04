@@ -182,9 +182,13 @@ const UIElement* UIElement::child(
 
 void UIElement::set_bounds(const UIRect& bounds) noexcept {
     bounds_ = bounds;
+    offset_x_ = bounds.x;
+    offset_y_ = bounds.y;
 }
 
 void UIElement::set_position(float x, float y) noexcept {
+    offset_x_ = x;
+    offset_y_ = y;
     bounds_.x = x;
     bounds_.y = y;
 }
@@ -252,14 +256,14 @@ void UIElement::resolve_layout(const UIRect& parent_bounds) {
 
     switch (anchor_) {
         case UIAnchor::TopLeft:
-            bounds_.x += parent_bounds.x;
-            bounds_.y += parent_bounds.y;
+            bounds_.x = parent_bounds.x + offset_x_;
+            bounds_.y = parent_bounds.y + offset_y_;
             break;
 
         case UIAnchor::TopCenter:
-            bounds_.x += parent_bounds.x +
-                (parent_bounds.width - width) * 0.5f;
-            bounds_.y += parent_bounds.y;
+            bounds_.x = parent_bounds.x +
+                (parent_bounds.width - width) * 0.5f + offset_x_;
+            bounds_.y = parent_bounds.y + offset_y_;
             break;
 
         case UIAnchor::TopRight:
@@ -801,13 +805,11 @@ void UIManager::update(InputManager& input) {
 
     const TouchPoint* touches = input.touches();
 
-    for (std::size_t i = 0; i < input.touch_count(); ++i) {
+    for (std::size_t i = 0; i < 16; ++i) {
         if (!touches[i].active ||
             touches[i].phase != TouchPhase::Began) {
             continue;
         }
-
-        touch_pressed = true;
 
         for (auto it = buttons.rbegin(); it != buttons.rend(); ++it) {
             if ((*it)->hit_test(touches[i].x, touches[i].y)) {
