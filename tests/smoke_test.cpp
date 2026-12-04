@@ -20,6 +20,7 @@
 #include "sao/physics/physics_manager.hpp"
 #include "sao/physics/physics_types.hpp"
 #include "sao/animation/animation.hpp"
+#include "sao/ui/ui.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -1257,6 +1258,193 @@ void test_animation_system() {
     std::cout << "[PASS] Animation System\n";
 }
 
+void test_ui_system() {
+    std::cout << "[TEST] UI System\n";
+
+    sao::UIManager ui;
+    ui.set_size(1280.0f, 720.0f);
+
+    // Test button creation and layout.
+    int click_count = 0;
+
+    auto& button = ui.add<sao::UIButton>("PLAY");
+    button.set_bounds({100.0f, 100.0f, 160.0f, 40.0f});
+    button.set_on_click([&click_count]() {
+        ++click_count;
+    });
+
+    if (ui.root().child_count() != 1 ||
+        button.text() != "PLAY") {
+        throw std::runtime_error(
+            "UI button creation failed."
+        );
+    }
+
+    // Test mouse interaction.
+    sao::InputManager input;
+
+    input.begin_frame();
+    input.set_mouse_position(120.0f, 120.0f);
+    input.set_mouse_button_state(sao::MouseButton::Left, true);
+
+    ui.update(input);
+
+    if (!button.is_hovered() || !button.is_pressed()) {
+        throw std::runtime_error(
+            "UI button hover or pressed state failed."
+        );
+    }
+
+    input.begin_frame();
+    input.set_mouse_position(120.0f, 120.0f);
+    input.set_mouse_button_state(sao::MouseButton::Left, false);
+
+    ui.update(input);
+
+    if (click_count != 1) {
+        throw std::runtime_error(
+            "UI mouse click callback failed."
+        );
+    }
+
+    // Test keyboard activation.
+    input.begin_frame();
+    input.set_key_state(sao::KeyCode::Enter, true);
+
+    ui.update(input);
+
+    if (click_count != 2) {
+        throw std::runtime_error(
+            "UI keyboard activation failed."
+        );
+    }
+
+    // Test button enabled state.
+    button.set_enabled(false);
+
+    if (button.hit_test(120.0f, 120.0f)) {
+        throw std::runtime_error(
+            "Disabled UI button accepted hit testing."
+        );
+    }
+
+    button.set_enabled(true);
+
+    // Test labels.
+    auto& label = ui.add<sao::UILabel>("SAO-2X");
+    label.set_bounds({20.0f, 20.0f, 200.0f, 30.0f});
+    label.set_text_scale(2);
+    label.set_alignment(sao::UITextAlign::Center);
+
+    if (label.text() != "SAO-2X" ||
+        label.text_scale() != 2) {
+        throw std::runtime_error(
+            "UI label configuration failed."
+        );
+    }
+
+    // Test anchored layout.
+    auto& anchored = ui.add<sao::UILabel>("CENTER");
+    anchored.set_bounds({0.0f, 0.0f, 100.0f, 30.0f});
+    anchored.set_anchor(sao::UIAnchor::Center);
+
+    input.begin_frame();
+    ui.update(input);
+
+    if (std::abs(anchored.bounds().x - 590.0f) > 0.01f ||
+        std::abs(anchored.bounds().y - 345.0f) > 0.01f) {
+        throw std::runtime_error(
+            "UI anchor positioning failed."
+        );
+    }
+
+    // Repeated updates must not cause anchored elements to drift.
+    input.begin_frame();
+    ui.update(input);
+
+    if (std::abs(anchored.bounds().x - 590.0f) > 0.01f ||
+        std::abs(anchored.bounds().y - 345.0f) > 0.01f) {
+        throw std::runtime_error(
+            "UI anchor positioning drifted between frames."
+        );
+    }
+
+    // Test horizontal and vertical layouts.
+    auto& layout = ui.add<sao::UILayout>(
+        sao::UILayoutDirection::Vertical
+    );
+
+    layout.set_bounds({400.0f, 100.0f, 200.0f, 200.0f});
+    layout.set_padding(10.0f);
+    layout.set_spacing(5.0f);
+
+    auto& first = layout.add_child<sao::UILabel>("FIRST");
+    first.set_bounds({0.0f, 0.0f, 100.0f, 20.0f});
+
+    auto& second = layout.add_child<sao::UILabel>("SECOND");
+    second.set_bounds({0.0f, 0.0f, 100.0f, 20.0f});
+
+    layout.arrange();
+
+    if (std::abs(first.bounds().y - 10.0f) > 0.01f ||
+        std::abs(second.bounds().y - 35.0f) > 0.01f) {
+        throw std::runtime_error(
+            "UI vertical layout arrangement failed."
+        );
+    }
+
+    // Test menu selection and activation.
+    sao::UIMenu menu;
+
+    menu.add_item("START");
+    menu.add_item("OPTIONS");
+    menu.add_item("QUIT");
+
+    int selected_item = -1;
+
+    menu.set_on_select([&selected_item](std::size_t index) {
+        selected_item = static_cast<int>(index);
+    });
+
+    menu.set_selected_index(1);
+    menu.activate_selected();
+
+    if (menu.item_count() != 3 ||
+        menu.selected_index() != 1 ||
+        selected_item != 1) {
+        throw std::runtime_error(
+            "UI menu selection failed."
+        );
+    }
+
+    menu.move_selection(1);
+
+    if (menu.selected_index() != 2) {
+        throw std::runtime_error(
+            "UI menu navigation failed."
+        );
+    }
+
+    menu.activate_selected();
+
+    if (selected_item != 2) {
+        throw std::runtime_error(
+            "UI menu activation failed."
+        );
+    }
+
+    // Test child visibility.
+    label.set_visible(false);
+
+    if (label.is_visible()) {
+        throw std::runtime_error(
+            "UI element visibility failed."
+        );
+    }
+
+    std::cout << "[PASS] UI System\n";
+}
+
 int main() {
     try {
         test_resource_manager();
@@ -1270,6 +1458,7 @@ int main() {
         test_scene_system();
         test_physics_system();
         test_animation_system();
+        test_ui_system();
 
         return 0;
     }
