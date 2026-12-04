@@ -59,8 +59,12 @@ int Application::run(const EngineConfig& config) {
 
             onUpdate(delta_time);
 
-            // Update the active scene and its objects.
             engine_.scenes().update(delta_time);
+
+            engine_.physics().update(
+                engine_.scenes().active_scene(),
+                delta_time
+            );
 
             const auto frame_end = Clock::now();
 
