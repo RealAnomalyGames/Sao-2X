@@ -118,15 +118,13 @@ private:
     void resolve_layout(const UIRect& parent_bounds);
 
     UIRect bounds_{};
+    UIRect local_bounds_{};
     UIAnchor anchor_ = UIAnchor::TopLeft;
 
     Color background_ = Color::transparent();
 
     bool visible_ = true;
     bool enabled_ = true;
-
-    float offset_x_ = 0.0f;
-    float offset_y_ = 0.0f;
 
     std::vector<std::unique_ptr<UIElement>> children_;
 };
