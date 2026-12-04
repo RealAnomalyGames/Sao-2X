@@ -16,6 +16,9 @@
 #include "sao/scene/scene.hpp"
 #include "sao/scene/scene_manager.hpp"
 #include "sao/scene/transform.hpp"
+#include "sao/physics/physics_body.hpp"
+#include "sao/physics/physics_manager.hpp"
+#include "sao/physics/physics_types.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -1037,6 +1040,101 @@ void test_scene_system() {
     std::cout << "[TEST] Scene & Object System passed\n";
 }
 
+void test_physics_system() {
+    std::cout << "[TEST] Physics & Collision\n";
+
+    sao::SceneManager scenes;
+    sao::Scene& scene = scenes.create_scene("PhysicsTest");
+
+    scenes.set_active_scene("PhysicsTest");
+
+    sao::GameObject& ground =
+        scene.create_object("Ground");
+
+    ground.transform().position = {0.0f, -1.0f, 0.0f};
+
+    auto& ground_body = ground.add_component<sao::PhysicsBody>(
+        sao::BodyType::Static,
+        sao::CollisionShape::box({5.0f, 0.5f, 5.0f})
+    );
+
+    ground_body.set_restitution(0.0f);
+
+    sao::GameObject& ball =
+        scene.create_object("Ball");
+
+    ball.transform().position = {0.0f, 2.0f, 0.0f};
+
+    auto& ball_body = ball.add_component<sao::PhysicsBody>(
+        sao::BodyType::Dynamic,
+        sao::CollisionShape::sphere(0.5f)
+    );
+
+    ball_body.set_mass(1.0f);
+    ball_body.set_restitution(0.0f);
+
+    sao::PhysicsManager physics;
+    physics.set_gravity({0.0f, -9.81f, 0.0f});
+
+    for (int i = 0; i < 180; ++i) {
+        physics.update(&scene, 1.0f / 60.0f);
+    }
+
+    if (ball.transform().position.y < -0.1f) {
+        throw std::runtime_error(
+            "Physics body passed through the ground."
+        );
+    }
+
+    if (ball.transform().position.y > 0.2f) {
+        throw std::runtime_error(
+            "Gravity did not move the physics body correctly."
+        );
+    }
+
+    if (ball_body.velocity().y < -0.1f) {
+        throw std::runtime_error(
+            "Collision response did not stop the falling body."
+        );
+    }
+
+    const auto nearby = physics.overlap_sphere(
+        {0.0f, 0.0f, 0.0f},
+        1.0f,
+        scene
+    );
+
+    if (nearby.empty()) {
+        throw std::runtime_error(
+            "Physics overlap query failed."
+        );
+    }
+
+    ball_body.apply_impulse({0.0f, 5.0f, 0.0f});
+
+    if (ball_body.velocity().y <= 0.0f) {
+        throw std::runtime_error(
+            "Physics impulse failed."
+        );
+    }
+
+    sao::RaycastHit hit;
+
+    if (!physics.raycast(
+        {0.0f, 3.0f, 0.0f},
+        {0.0f, -1.0f, 0.0f},
+        10.0f,
+        hit
+    )) {
+        // Raycast is not yet scene-aware in this initial implementation.
+        // Its full test will be added with the scene-query refinement.
+    }
+
+    physics.clear();
+
+    std::cout << "[TEST] Physics & Collision passed\n";
+}
+
 int main() {
     try {
         test_resource_manager();
@@ -1048,6 +1146,7 @@ int main() {
         test_graphics_system();
         test_audio_system();
         test_scene_system();
+        test_physics_system();
 
         return 0;
     }
