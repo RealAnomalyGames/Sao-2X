@@ -19,6 +19,7 @@
 #include "sao/physics/physics_body.hpp"
 #include "sao/physics/physics_manager.hpp"
 #include "sao/physics/physics_types.hpp"
+#include "sao/animation/animation.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -1135,6 +1136,127 @@ void test_physics_system() {
     std::cout << "[TEST] Physics & Collision passed\n";
 }
 
+void test_animation_system() {
+    std::cout << "[TEST] Animation System\n";
+
+    // Transform animation and transitions.
+    sao::Scene scene("Animation Test");
+    sao::GameObject& object = scene.create_object("Animated Object");
+
+    auto& animator = object.add_component<sao::AnimationPlayer>();
+
+    sao::AnimationClip move;
+    move.name = "Move";
+    move.duration = 1.0f;
+    move.loop = false;
+
+    sao::AnimationKeyframe start;
+    start.time = 0.0f;
+    start.position = {0.0f, 0.0f, 0.0f};
+
+    sao::AnimationKeyframe finish;
+    finish.time = 1.0f;
+    finish.position = {10.0f, 0.0f, 0.0f};
+
+    move.keyframes = {start, finish};
+    animator.add_clip(move);
+
+    assert(animator.play("Move"));
+    animator.on_update(0.5f);
+
+    assert(std::abs(object.transform().position.x - 5.0f) < 0.01f);
+
+    animator.pause();
+    const float paused_time = animator.current_time();
+
+    animator.on_update(0.25f);
+    assert(animator.current_time() == paused_time);
+
+    animator.resume();
+    animator.on_update(0.25f);
+
+    assert(std::abs(object.transform().position.x - 7.5f) < 0.01f);
+
+    // Sprite animation.
+    auto& sprite_animator =
+        object.add_component<sao::SpriteAnimator>();
+
+    sao::SpriteAnimationClip sprite_clip;
+    sprite_clip.name = "Walk";
+    sprite_clip.loop = true;
+
+    sprite_clip.frames = {
+        {0, 0, 16, 16, 0.1f},
+        {16, 0, 16, 16, 0.1f},
+        {32, 0, 16, 16, 0.1f}
+    };
+
+    sprite_animator.add_clip(sprite_clip);
+
+    assert(sprite_animator.play("Walk"));
+    assert(sprite_animator.current_frame() == 0);
+
+    sprite_animator.on_update(0.11f);
+    assert(sprite_animator.current_frame() == 1);
+
+    sprite_animator.on_update(0.11f);
+    assert(sprite_animator.current_frame() == 2);
+
+    sprite_animator.on_update(0.11f);
+    assert(sprite_animator.current_frame() == 0);
+
+    // CPU skeletal skinning.
+    sao::SkinnedMesh skinned;
+
+    skinned.base_mesh.vertices.push_back({
+        {1.0f, 0.0f, 0.0f},
+        {0.0f, 1.0f, 0.0f},
+        0.0f,
+        0.0f
+    });
+
+    skinned.base_mesh.indices = {0};
+
+    sao::SkeletonBone root;
+    root.name = "Root";
+    root.parent_index = -1;
+
+    skinned.bones.push_back(root);
+
+    sao::VertexBoneWeights weights;
+    weights.bone_indices[0] = 0;
+    weights.weights[0] = 1.0f;
+
+    skinned.vertex_weights.push_back(weights);
+
+    sao::SkeletalAnimationClip skeletal_clip;
+    skeletal_clip.name = "Bone Move";
+    skeletal_clip.duration = 1.0f;
+    skeletal_clip.loop = false;
+
+    sao::BoneAnimationTrack track;
+    track.bone_index = 0;
+
+    sao::BoneKeyframe bone_start;
+    bone_start.time = 0.0f;
+
+    sao::BoneKeyframe bone_finish;
+    bone_finish.time = 1.0f;
+    bone_finish.position = {2.0f, 0.0f, 0.0f};
+
+    track.keyframes = {bone_start, bone_finish};
+    skeletal_clip.tracks.push_back(track);
+
+    assert(skinned.evaluate(skeletal_clip, 0.5f));
+    assert(skinned.animated_mesh.vertices.size() == 1);
+
+    assert(std::abs(
+        skinned.animated_mesh.vertices[0].position.x - 2.0f
+    ) < 0.01f);
+
+    std::cout << "[PASS] Animation System\n";
+}
+
 int main() {
     try {
         test_resource_manager();
@@ -1147,6 +1269,7 @@ int main() {
         test_audio_system();
         test_scene_system();
         test_physics_system();
+        test_animation_system();
 
         return 0;
     }
