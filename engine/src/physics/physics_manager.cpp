@@ -183,8 +183,8 @@ void resolve_collision(
         correction_percent / inv_total;
 
     if (inv_a > 0.0f) {
-        body_a.owner().transform().position -=
-            normal * (correction * inv_a);
+        body_a.owner().transform().position +=
+            normal * (-correction * inv_a);
     }
 
     if (inv_b > 0.0f) {
