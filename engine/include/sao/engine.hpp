@@ -7,6 +7,7 @@
 #include "sao/input/input_manager.hpp"
 #include "sao/audio/audio_manager.hpp"
 #include "sao/scene/scene_manager.hpp"
+#include "sao/physics/physics_manager.hpp"
 
 namespace sao {
 
@@ -54,6 +55,10 @@ public:
         return scene_manager_;
     }
 
+    PhysicsManager& physics() noexcept {
+        return physics_manager_;
+    }
+
 private:
     EngineState state_ = EngineState::Created;
 
@@ -66,6 +71,7 @@ private:
     InputManager input_manager_;
     AudioManager audio_manager_;
     SceneManager scene_manager_;
+    PhysicsManager physics_manager_;
 };
 
 }
