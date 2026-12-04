@@ -87,6 +87,9 @@ set(SAO2X_SOURCES
     # Milestone 11: Physics & Collision
     engine/src/physics/physics_body.cpp
     engine/src/physics/physics_manager.cpp
+
+    # Milestone 12: Animation System
+    engine/src/animation/animation.cpp
 )
 
 # --------------------------------------------------
