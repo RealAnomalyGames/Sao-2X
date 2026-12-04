@@ -125,6 +125,9 @@ private:
     bool visible_ = true;
     bool enabled_ = true;
 
+    float offset_x_ = 0.0f;
+    float offset_y_ = 0.0f;
+
     std::vector<std::unique_ptr<UIElement>> children_;
 };
 
