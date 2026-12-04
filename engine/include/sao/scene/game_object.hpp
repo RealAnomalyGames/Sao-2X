@@ -104,6 +104,8 @@ public:
     GameObject* find_child(std::uint64_t id) noexcept;
     const GameObject* find_child(std::uint64_t id) const noexcept;
 
+    bool destroy_child(std::uint64_t id);
+
 private:
     friend class Scene;
 
