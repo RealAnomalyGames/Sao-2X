@@ -312,14 +312,14 @@ void UIElement::resolve_layout(const UIRect& parent_bounds) {
                 (parent_bounds.width - width) * 0.5f +
                 local_bounds_.x;
             bounds_.y = parent_bounds.y +
-                parent_bounds.height - height + local_bounds.y;
+                parent_bounds.height - height + local_bounds_.y;
             break;
 
         case UIAnchor::BottomRight:
             bounds_.x = parent_bounds.x +
-                parent_bounds.width - width + local_bounds.x;
+                parent_bounds.width - width + local_bounds_.x;
             bounds_.y = parent_bounds.y +
-                parent_bounds.height - height + local_bounds.y;
+                parent_bounds.height - height + local_bounds_.y;
             break;
     }
 }
