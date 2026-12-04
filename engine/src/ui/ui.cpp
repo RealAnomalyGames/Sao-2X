@@ -181,21 +181,22 @@ const UIElement* UIElement::child(
 }
 
 void UIElement::set_bounds(const UIRect& bounds) noexcept {
+    local_bounds_ = bounds;
     bounds_ = bounds;
-    offset_x_ = bounds.x;
-    offset_y_ = bounds.y;
 }
 
 void UIElement::set_position(float x, float y) noexcept {
-    offset_x_ = x;
-    offset_y_ = y;
+    local_bounds_.x = x;
+    local_bounds_.y = y;
     bounds_.x = x;
     bounds_.y = y;
 }
 
 void UIElement::set_size(float width, float height) noexcept {
-    bounds_.width = std::max(0.0f, width);
-    bounds_.height = std::max(0.0f, height);
+    local_bounds_.width = std::max(0.0f, width);
+    local_bounds_.height = std::max(0.0f, height);
+    bounds_.width = local_bounds_.width;
+    bounds_.height = local_bounds_.height;
 }
 
 const UIRect& UIElement::bounds() const noexcept {
@@ -251,65 +252,74 @@ void UIElement::render_self(Renderer2D& renderer) {
 }
 
 void UIElement::resolve_layout(const UIRect& parent_bounds) {
-    const float width = bounds_.width;
-    const float height = bounds_.height;
+    const float width = local_bounds_.width;
+    const float height = local_bounds_.height;
+
+    bounds_.width = width;
+    bounds_.height = height;
 
     switch (anchor_) {
         case UIAnchor::TopLeft:
-            bounds_.x = parent_bounds.x + offset_x_;
-            bounds_.y = parent_bounds.y + offset_y_;
+            bounds_.x = parent_bounds.x + local_bounds_.x;
+            bounds_.y = parent_bounds.y + local_bounds_.y;
             break;
 
         case UIAnchor::TopCenter:
             bounds_.x = parent_bounds.x +
-                (parent_bounds.width - width) * 0.5f + offset_x_;
-            bounds_.y = parent_bounds.y + offset_y_;
+                (parent_bounds.width - width) * 0.5f +
+                local_bounds_.x;
+            bounds_.y = parent_bounds.y + local_bounds_.y;
             break;
 
         case UIAnchor::TopRight:
-            bounds_.x += parent_bounds.x +
-                parent_bounds.width - width;
-            bounds_.y += parent_bounds.y;
+            bounds_.x = parent_bounds.x +
+                parent_bounds.width - width + local_bounds_.x;
+            bounds_.y = parent_bounds.y + local_bounds_.y;
             break;
 
         case UIAnchor::CenterLeft:
-            bounds_.x += parent_bounds.x;
-            bounds_.y += parent_bounds.y +
-                (parent_bounds.height - height) * 0.5f;
+            bounds_.x = parent_bounds.x + local_bounds_.x;
+            bounds_.y = parent_bounds.y +
+                (parent_bounds.height - height) * 0.5f +
+                local_bounds_.y;
             break;
 
         case UIAnchor::Center:
-            bounds_.x += parent_bounds.x +
-                (parent_bounds.width - width) * 0.5f;
-            bounds_.y += parent_bounds.y +
-                (parent_bounds.height - height) * 0.5f;
+            bounds_.x = parent_bounds.x +
+                (parent_bounds.width - width) * 0.5f +
+                local_bounds_.x;
+            bounds_.y = parent_bounds.y +
+                (parent_bounds.height - height) * 0.5f +
+                local_bounds_.y;
             break;
 
         case UIAnchor::CenterRight:
-            bounds_.x += parent_bounds.x +
-                parent_bounds.width - width;
-            bounds_.y += parent_bounds.y +
-                (parent_bounds.height - height) * 0.5f;
+            bounds_.x = parent_bounds.x +
+                parent_bounds.width - width + local_bounds_.x;
+            bounds_.y = parent_bounds.y +
+                (parent_bounds.height - height) * 0.5f +
+                local_bounds_.y;
             break;
 
         case UIAnchor::BottomLeft:
-            bounds_.x += parent_bounds.x;
-            bounds_.y += parent_bounds.y +
-                parent_bounds.height - height;
+            bounds_.x = parent_bounds.x + local_bounds_.x;
+            bounds_.y = parent_bounds.y +
+                parent_bounds.height - height + local_bounds_.y;
             break;
 
         case UIAnchor::BottomCenter:
-            bounds_.x += parent_bounds.x +
-                (parent_bounds.width - width) * 0.5f;
-            bounds_.y += parent_bounds.y +
-                parent_bounds.height - height;
+            bounds_.x = parent_bounds.x +
+                (parent_bounds.width - width) * 0.5f +
+                local_bounds_.x;
+            bounds_.y = parent_bounds.y +
+                parent_bounds.height - height + local_bounds.y;
             break;
 
         case UIAnchor::BottomRight:
-            bounds_.x += parent_bounds.x +
-                parent_bounds.width - width;
-            bounds_.y += parent_bounds.y +
-                parent_bounds.height - height;
+            bounds_.x = parent_bounds.x +
+                parent_bounds.width - width + local_bounds.x;
+            bounds_.y = parent_bounds.y +
+                parent_bounds.height - height + local_bounds.y;
             break;
     }
 }
