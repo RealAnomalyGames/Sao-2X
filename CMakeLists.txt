@@ -83,6 +83,10 @@ set(SAO2X_SOURCES
     engine/src/scene/game_object.cpp
     engine/src/scene/scene.cpp
     engine/src/scene/scene_manager.cpp
+
+    # Milestone 11: Physics & Collision
+    engine/src/physics/physics_body.cpp
+    engine/src/physics/physics_manager.cpp
 )
 
 # --------------------------------------------------
