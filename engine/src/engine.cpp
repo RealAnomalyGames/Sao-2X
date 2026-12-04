@@ -60,6 +60,7 @@ void Engine::shutdown() {
     logger_.info("Shutting down Sao-2X.");
 
     scene_manager_.clear();
+    physics_manager_.clear();
     audio_manager_.shutdown();
 
     logger_.shutdown();
