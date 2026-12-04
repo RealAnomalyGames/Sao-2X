@@ -2,6 +2,7 @@
 
 #include "sao/scene/game_object.hpp"
 
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -33,6 +34,8 @@ public:
     std::size_t object_count() const noexcept;
 
     void update(float delta_time);
+
+    void visit_objects(const std::function<void(GameObject&)>& visitor) const;
 
 private:
     friend class SceneManager;
