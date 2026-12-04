@@ -334,12 +334,29 @@ void Renderer2D::raster_line(
 
 void Renderer2D::raster_sprite(const Sprite& sprite) {
     const Texture& texture = *sprite.texture;
-
     const Transform2D& transform = sprite.transform;
 
     if (transform.scale.x == 0.0f ||
         transform.scale.y == 0.0f ||
         camera_.zoom <= 0.0f) {
+        return;
+    }
+
+    const int source_x = sprite.source_x;
+    const int source_y = sprite.source_y;
+
+    const int source_width = sprite.source_width > 0
+        ? sprite.source_width
+        : texture.width();
+
+    const int source_height = sprite.source_height > 0
+        ? sprite.source_height
+        : texture.height();
+
+    if (source_x < 0 || source_y < 0 ||
+        source_width <= 0 || source_height <= 0 ||
+        source_x + source_width > texture.width() ||
+        source_y + source_height > texture.height()) {
         return;
     }
 
@@ -356,8 +373,11 @@ void Renderer2D::raster_sprite(const Sprite& sprite) {
     const float cosine = std::cos(angle);
     const float sine = std::sin(angle);
 
-    const float half_width = texture.width() * std::abs(scale_x) * 0.5f;
-    const float half_height = texture.height() * std::abs(scale_y) * 0.5f;
+    const float half_width =
+        source_width * std::abs(scale_x) * 0.5f;
+
+    const float half_height =
+        source_height * std::abs(scale_y) * 0.5f;
 
     const float extent_x =
         std::abs(half_width * cosine) +
@@ -367,10 +387,21 @@ void Renderer2D::raster_sprite(const Sprite& sprite) {
         std::abs(half_width * sine) +
         std::abs(half_height * cosine);
 
-    const int left = static_cast<int>(std::floor(center.x - extent_x));
-    const int right = static_cast<int>(std::ceil(center.x + extent_x));
-    const int top = static_cast<int>(std::floor(center.y - extent_y));
-    const int bottom = static_cast<int>(std::ceil(center.y + extent_y));
+    const int left = static_cast<int>(
+        std::floor(center.x - extent_x)
+    );
+
+    const int right = static_cast<int>(
+        std::ceil(center.x + extent_x)
+    );
+
+    const int top = static_cast<int>(
+        std::floor(center.y - extent_y)
+    );
+
+    const int bottom = static_cast<int>(
+        std::ceil(center.y + extent_y)
+    );
 
     for (int py = top; py < bottom; ++py) {
         for (int px = left; px < right; ++px) {
@@ -379,22 +410,24 @@ void Renderer2D::raster_sprite(const Sprite& sprite) {
 
             const float local_x =
                 (dx * cosine + dy * sine) / scale_x +
-                texture.width() * 0.5f;
+                source_width * 0.5f;
 
             const float local_y =
                 (-dx * sine + dy * cosine) / scale_y +
-                texture.height() * 0.5f;
+                source_height * 0.5f;
 
             const int tx = static_cast<int>(local_x);
             const int ty = static_cast<int>(local_y);
 
             if (tx < 0 || ty < 0 ||
-                tx >= texture.width() ||
-                ty >= texture.height()) {
+                tx >= source_width || ty >= source_height) {
                 continue;
             }
 
-            Color source = texture.get_pixel(tx, ty);
+            Color source = texture.get_pixel(
+                source_x + tx,
+                source_y + ty
+            );
 
             source.r = static_cast<std::uint8_t>(
                 source.r * sprite.tint.r / 255
