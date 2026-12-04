@@ -1,4 +1,5 @@
 #include "sao/animation/animation.hpp"
+#include "sao/scene/game_object.hpp"
 
 #include <algorithm>
 #include <cmath>
