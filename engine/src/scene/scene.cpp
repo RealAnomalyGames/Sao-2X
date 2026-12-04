@@ -131,4 +131,28 @@ void Scene::clear() noexcept {
     initialized_ = false;
 }
 
+void Scene::visit_objects(
+    const std::function<void(GameObject&)>& visitor
+) const {
+    if (!visitor) {
+        return;
+    }
+
+    auto visit = [&](auto&& self, GameObject& object) -> void {
+        if (!object.active_) {
+            return;
+        }
+
+        visitor(object);
+
+        for (auto& child : object.children_) {
+            self(self, *child);
+        }
+    };
+
+    for (const auto& object : objects_) {
+        visit(visit, *object);
+    }
+}
+
 } // namespace sao
