@@ -250,4 +250,20 @@ void GameObject::destroy() noexcept {
     components_.clear();
 }
 
+bool GameObject::destroy_child(std::uint64_t id) {
+    for (auto it = children_.begin(); it != children_.end(); ++it) {
+        if ((*it)->id() == id) {
+            (*it)->destroy();
+            children_.erase(it);
+            return true;
+        }
+
+        if ((*it)->destroy_child(id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 } // namespace sao
