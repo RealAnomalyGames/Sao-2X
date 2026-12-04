@@ -6,6 +6,7 @@
 #include "sao/memory/memory_manager.hpp"
 #include "sao/input/input_manager.hpp"
 #include "sao/audio/audio_manager.hpp"
+#include "sao/scene/scene_manager.hpp"
 
 namespace sao {
 
@@ -49,6 +50,10 @@ public:
         return audio_manager_;
     }
 
+    SceneManager& scenes() noexcept {
+        return scene_manager_;
+    }
+
 private:
     EngineState state_ = EngineState::Created;
 
@@ -60,6 +65,7 @@ private:
     MemoryManager memory_manager_;
     InputManager input_manager_;
     AudioManager audio_manager_;
+    SceneManager scene_manager_;
 };
 
 }
