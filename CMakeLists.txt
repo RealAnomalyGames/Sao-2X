@@ -77,6 +77,12 @@ set(SAO2X_SOURCES
     engine/src/audio/audio_channel.cpp
     engine/src/audio/audio_manager.cpp
     engine/src/audio/miniaudio_impl.cpp
+    
+    # Milestone 10: Scene & Object System
+    engine/src/scene/component.cpp
+    engine/src/scene/game_object.cpp
+    engine/src/scene/scene.cpp
+    engine/src/scene/scene_manager.cpp
 )
 
 # --------------------------------------------------
