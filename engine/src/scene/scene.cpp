@@ -48,11 +48,8 @@ bool Scene::destroy_object(std::uint64_t id) {
             return true;
         }
 
-        if ((*it)->find_child(id)) {
-            // Child destruction is handled by removing it from
-            // its parent's owned child collection in a future
-            // hierarchy-management extension.
-            return false;
+        if ((*it)->destroy_child(id)) {
+            return true;
         }
     }
 
