@@ -1162,18 +1162,18 @@ void test_animation_system() {
     animator.add_clip(move);
 
     assert(animator.play("Move"));
-    animator.on_update(0.5f);
+    scene.update(0.5f);
 
     assert(std::abs(object.transform().position.x - 5.0f) < 0.01f);
 
     animator.pause();
     const float paused_time = animator.current_time();
 
-    animator.on_update(0.25f);
+    scene.update(0.25f);
     assert(animator.current_time() == paused_time);
 
     animator.resume();
-    animator.on_update(0.25f);
+    scene.update(0.25f);
 
     assert(std::abs(object.transform().position.x - 7.5f) < 0.01f);
 
@@ -1196,13 +1196,13 @@ void test_animation_system() {
     assert(sprite_animator.play("Walk"));
     assert(sprite_animator.current_frame() == 0);
 
-    sprite_animator.on_update(0.11f);
+    scene.update(0.11f);
     assert(sprite_animator.current_frame() == 1);
 
-    sprite_animator.on_update(0.11f);
+    scene.update(0.11f);
     assert(sprite_animator.current_frame() == 2);
 
-    sprite_animator.on_update(0.11f);
+    scene.update(0.11f);
     assert(sprite_animator.current_frame() == 0);
 
     // CPU skeletal skinning.
