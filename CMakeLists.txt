@@ -90,6 +90,9 @@ set(SAO2X_SOURCES
 
     # Milestone 12: Animation System
     engine/src/animation/animation.cpp
+
+    # Milestone 13: UI System
+    engine/src/ui/ui.cpp
 )
 
 # --------------------------------------------------
