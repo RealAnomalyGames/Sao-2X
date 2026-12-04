@@ -11,6 +11,11 @@
 #include "sao/rendering/texture_sampler.hpp"
 #include "sao/rendering/render_state.hpp"
 #include "sao/audio/audio_manager.hpp"
+#include "sao/scene/component.hpp"
+#include "sao/scene/game_object.hpp"
+#include "sao/scene/scene.hpp"
+#include "sao/scene/scene_manager.hpp"
+#include "sao/scene/transform.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -860,6 +865,178 @@ void test_audio_system() {
     sao::FileSystem::remove_directory(test_directory);
 }
 
+class TestSceneComponent : public sao::Component {
+public:
+    int initialize_count = 0;
+    int update_count = 0;
+    int destroy_count = 0;
+
+protected:
+    void on_initialize() override {
+        ++initialize_count;
+    }
+
+    void on_update(float delta_time) override {
+        if (delta_time >= 0.0f) {
+            ++update_count;
+        }
+    }
+
+    void on_destroy() override {
+        ++destroy_count;
+    }
+};
+
+void test_scene_system() {
+    std::cout << "[TEST] Scene & Object System\n";
+
+    sao::SceneManager manager;
+
+    if (manager.scene_count() != 0 ||
+        manager.active_scene() != nullptr) {
+        throw std::runtime_error(
+            "Scene manager initial state is incorrect."
+        );
+    }
+
+    sao::Scene& first_scene = manager.create_scene("Main");
+    sao::Scene& second_scene = manager.create_scene("Menu");
+
+    if (manager.scene_count() != 2 ||
+        !manager.has_scene("Main") ||
+        !manager.has_scene("Menu")) {
+        throw std::runtime_error(
+            "Scene creation failed."
+        );
+    }
+
+    sao::GameObject& player =
+        first_scene.create_object("Player");
+
+    player.transform().position = {10.0f, 20.0f, 0.0f};
+    player.transform().scale = {2.0f, 2.0f, 1.0f};
+
+    auto& component =
+        player.add_component<TestSceneComponent>();
+
+    if (player.name() != "Player" ||
+        player.component_count() != 1 ||
+        player.get_component<TestSceneComponent>() != &component) {
+        throw std::runtime_error(
+            "GameObject component creation failed."
+        );
+    }
+
+    auto child = std::make_unique<sao::GameObject>("PlayerChild");
+
+    child->transform().position = {5.0f, 5.0f, 0.0f};
+
+    sao::GameObject& child_reference =
+        player.add_child(std::move(child));
+
+    if (player.child_count() != 1 ||
+        child_reference.parent() != &player) {
+        throw std::runtime_error(
+            "GameObject hierarchy creation failed."
+        );
+    }
+
+    const sao::Transform world =
+        child_reference.world_transform();
+
+    if (std::abs(world.position.x - 20.0f) > 0.001f ||
+        std::abs(world.position.y - 30.0f) > 0.001f) {
+        throw std::runtime_error(
+            "Parent-relative world transform calculation failed."
+        );
+    }
+
+    const std::uint64_t child_id = child_reference.id();
+
+    if (first_scene.find_object(child_id) != &child_reference) {
+        throw std::runtime_error(
+            "Nested GameObject lookup failed."
+        );
+    }
+
+    if (!manager.set_active_scene("Main") ||
+        manager.active_scene() != &first_scene ||
+        !first_scene.is_active()) {
+        throw std::runtime_error(
+            "Scene activation failed."
+        );
+    }
+
+    if (!component.is_initialized() ||
+        component.initialize_count != 1) {
+        throw std::runtime_error(
+            "Scene component initialization failed."
+        );
+    }
+
+    manager.update(1.0f / 60.0f);
+
+    if (component.update_count != 1) {
+        throw std::runtime_error(
+            "Scene component update failed."
+        );
+    }
+
+    player.set_active(false);
+    manager.update(1.0f / 60.0f);
+
+    if (component.update_count != 1) {
+        throw std::runtime_error(
+            "Inactive GameObject was updated."
+        );
+    }
+
+    player.set_active(true);
+
+    if (!first_scene.destroy_object(child_id) ||
+        first_scene.find_object(child_id) != nullptr ||
+        player.child_count() != 0) {
+        throw std::runtime_error(
+            "Nested GameObject destruction failed."
+        );
+    }
+
+    if (!manager.set_active_scene("Menu") ||
+        manager.active_scene() != &second_scene ||
+        first_scene.is_active() ||
+        !second_scene.is_active()) {
+        throw std::runtime_error(
+            "Scene switching failed."
+        );
+    }
+
+    manager.update(1.0f / 60.0f);
+
+    if (component.update_count != 1) {
+        throw std::runtime_error(
+            "Inactive scene continued updating."
+        );
+    }
+
+    if (!manager.remove_scene("Menu") ||
+        manager.has_scene("Menu") ||
+        manager.active_scene() != nullptr) {
+        throw std::runtime_error(
+            "Active scene removal failed."
+        );
+    }
+
+    manager.clear();
+
+    if (manager.scene_count() != 0) {
+        throw std::runtime_error(
+            "Scene manager clear failed."
+        );
+    }
+
+    std::cout << "[TEST] Scene & Object System passed\n";
+}
+
 int main() {
     try {
         test_resource_manager();
@@ -870,6 +1047,7 @@ int main() {
         test_3d_rendering_foundation();
         test_graphics_system();
         test_audio_system();
+        test_scene_system();
 
         return 0;
     }
