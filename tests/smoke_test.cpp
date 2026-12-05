@@ -50,98 +50,8 @@ public:
 };
 
 
-class MockGraphicsBackend final : public sao::GraphicsBackend {
-public:
-    const char* name() const noexcept override {
-        return "MockGraphicsBackend";
-    }
 
-    bool initialize() override {
-        initialized = true;
-        return true;
-    }
-
-    void shutdown() override {
-        initialized = false;
-        shutdown_called = true;
-    }
-
-    bool compile_shader(
-        sao::ShaderStage stage,
-        const std::string& source,
-        std::uint32_t& shader_handle,
-        std::string& log
-    ) override {
-        (void)stage;
-
-        if (source.empty()) {
-            log = "Shader source is empty.";
-            return false;
-        }
-
-        shader_handle = next_handle++;
-        return true;
-    }
-
-    void destroy_shader(std::uint32_t handle) override {
-        destroyed_shaders.push_back(handle);
-    }
-
-    bool create_program(
-        std::uint32_t& program_handle,
-        std::string& log
-    ) override {
-        (void)log;
-
-        program_handle = next_handle++;
-        return true;
-    }
-
-    bool attach_shader(
-        std::uint32_t program_handle,
-        std::uint32_t shader_handle,
-        std::string& log
-    ) override {
-        (void)program_handle;
-        (void)log;
-
-        attached_shaders.push_back(shader_handle);
-        return true;
-    }
-
-    bool link_program(
-        std::uint32_t program_handle,
-        std::string& log
-    ) override {
-        (void)log;
-
-        return program_handle != 0;
-    }
-
-    void destroy_program(std::uint32_t handle) override {
-        destroyed_programs.push_back(handle);
-    }
-
-    void use_program(std::uint32_t handle) override {
-        active_program = handle;
-    }
-
-    void apply_render_state(
-        const sao::RenderState& state
-    ) override {
-        current_render_state = state;
-        render_state_applied = true;
-    }
-
-    void apply_texture_sampler(
-        unsigned int texture_unit,
-        const sao::TextureSampler& sampler
-    ) override {
-        last_texture_unit = texture_unit;
-        current_sampler = sampler;
-        sampler_applied = true;
-    }
-
+struct MockGraphicsBackendState {
     bool initialized = false;
     bool shutdown_called = false;
     bool render_state_applied = false;
@@ -158,6 +68,107 @@ public:
     std::vector<std::uint32_t> destroyed_shaders;
     std::vector<std::uint32_t> destroyed_programs;
     std::vector<std::uint32_t> attached_shaders;
+};
+
+class MockGraphicsBackend final : public sao::GraphicsBackend {
+public:
+    explicit MockGraphicsBackend(
+        std::shared_ptr<MockGraphicsBackendState> state
+    )
+        : state_(std::move(state)) {}
+
+    const char* name() const noexcept override {
+        return "MockGraphicsBackend";
+    }
+
+    bool initialize() override {
+        state_->initialized = true;
+        return true;
+    }
+
+    void shutdown() override {
+        state_->initialized = false;
+        state_->shutdown_called = true;
+    }
+
+    bool compile_shader(
+        sao::ShaderStage stage,
+        const std::string& source,
+        std::uint32_t& shader_handle,
+        std::string& log
+    ) override {
+        (void)stage;
+
+        if (source.empty()) {
+            log = "Shader source is empty.";
+            return false;
+        }
+
+        shader_handle = state_->next_handle++;
+        return true;
+    }
+
+    void destroy_shader(std::uint32_t handle) override {
+        state_->destroyed_shaders.push_back(handle);
+    }
+
+    bool create_program(
+        std::uint32_t& program_handle,
+        std::string& log
+    ) override {
+        (void)log;
+
+        program_handle = state_->next_handle++;
+        return true;
+    }
+
+    bool attach_shader(
+        std::uint32_t program_handle,
+        std::uint32_t shader_handle,
+        std::string& log
+    ) override {
+        (void)program_handle;
+        (void)log;
+
+        state_->attached_shaders.push_back(shader_handle);
+        return true;
+    }
+
+    bool link_program(
+        std::uint32_t program_handle,
+        std::string& log
+    ) override {
+        (void)log;
+
+        return program_handle != 0;
+    }
+
+    void destroy_program(std::uint32_t handle) override {
+        state_->destroyed_programs.push_back(handle);
+    }
+
+    void use_program(std::uint32_t handle) override {
+        state_->active_program = handle;
+    }
+
+    void apply_render_state(
+        const sao::RenderState& state
+    ) override {
+        state_->current_render_state = state;
+        state_->render_state_applied = true;
+    }
+
+    void apply_texture_sampler(
+        unsigned int texture_unit,
+        const sao::TextureSampler& sampler
+    ) override {
+        state_->last_texture_unit = texture_unit;
+        state_->current_sampler = sampler;
+        state_->sampler_applied = true;
+    }
+
+private:
+    std::shared_ptr<MockGraphicsBackendState> state_;
 };
 
 void test_resource_manager() {
@@ -464,7 +475,7 @@ void test_filesystem() {
     }
 }
 
-void test_3d_rendering_foundation() {
+void test__rendering_foundation() {
     std::cout << "[TEST] 3D Rendering Foundation\n";
 
     using namespace sao;
@@ -559,9 +570,11 @@ void test_graphics_system() {
         );
     }
 
-    // Test graphics device initialization.
-    auto backend = std::make_unique<MockGraphicsBackend>();
-    MockGraphicsBackend* backend_ptr = backend.get();
+    auto backend_state = std::make_shared<MockGraphicsBackendState>();
+
+    auto backend = std::make_unique<MockGraphicsBackend>(
+        backend_state
+    );
 
     sao::GraphicsDevice device;
 
@@ -625,7 +638,7 @@ void test_graphics_system() {
         );
     }
 
-    if (backend_ptr->attached_shaders.size() != 2) {
+    if (backend_state->attached_shaders.size() != 2) {
         throw std::runtime_error(
             "Shader attachment count is incorrect."
         );
@@ -634,7 +647,7 @@ void test_graphics_system() {
     // Test program activation.
     device.use_program(&program);
 
-    if (backend_ptr->active_program != program.handle()) {
+    if (backend_state->active_program != program.handle()) {
         throw std::runtime_error(
             "Shader program activation failed."
         );
@@ -643,8 +656,8 @@ void test_graphics_system() {
     // Test render state submission.
     device.set_render_state(state);
 
-    if (!backend_ptr->render_state_applied ||
-        !(backend_ptr->current_render_state == state)) {
+    if (!backend_state->render_state_applied ||
+        !(backend_state->current_render_state == state)) {
         throw std::runtime_error(
             "Render state submission failed."
         );
@@ -653,9 +666,9 @@ void test_graphics_system() {
     // Test texture sampler submission.
     device.set_texture_sampler(2, sampler);
 
-    if (!backend_ptr->sampler_applied ||
-        backend_ptr->last_texture_unit != 2 ||
-        !(backend_ptr->current_sampler == sampler)) {
+    if (!backend_state->sampler_applied ||
+        backend_state->last_texture_unit != 2 ||
+        !(backend_state->current_sampler == sampler)) {
         throw std::runtime_error(
             "Texture sampler submission failed."
         );
@@ -678,16 +691,16 @@ void test_graphics_system() {
         );
     }
 
-    if (backend_ptr->destroyed_shaders.size() != 2 ||
-        backend_ptr->destroyed_programs.size() != 1) {
+    if (backend_state->destroyed_shaders.size() != 2 ||
+        backend_state->destroyed_programs.size() != 1) {
         throw std::runtime_error(
             "Graphics resource destruction count is incorrect."
         );
     }
 
-    if (backend_ptr->destroyed_shaders[0] != vertex_handle ||
-        backend_ptr->destroyed_shaders[1] != fragment_handle ||
-        backend_ptr->destroyed_programs[0] != program_handle) {
+    if (backend_state->destroyed_shaders[0] != vertex_handle ||
+        backend_state->destroyed_shaders[1] != fragment_handle ||
+        backend_state->destroyed_programs[0] != program_handle) {
         throw std::runtime_error(
             "Incorrect graphics resource handles were destroyed."
         );
@@ -696,7 +709,7 @@ void test_graphics_system() {
     // Test backend shutdown.
     device.shutdown();
 
-    if (device.is_initialized() || !backend_ptr->shutdown_called) {
+    if (device.is_initialized() || !backend_state->shutdown_called) {
         throw std::runtime_error(
             "Graphics device shutdown failed."
         );
