@@ -257,6 +257,14 @@ if(MINGW)
     )
 endif()
 
+if(MINGW)
+    target_link_options(sao2x_editor PRIVATE
+        -static
+        -static-libgcc
+        -static-libstdc++
+    )
+endif()
+
 target_link_libraries(sao2x PRIVATE
     sao2x_lua
     Threads::Threads
@@ -337,15 +345,17 @@ endif()
 # Installation
 # --------------------------------------------------
 
-install(
-    TARGETS sao2x sao2x_app
-    EXPORT Sao2XTargets
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+install(TARGETS sao2x sao2x_app
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 
-install(
-    DIRECTORY engine/include/
+# The editor executable is installed at the package root.
+install(TARGETS sao2x_editor
+    RUNTIME DESTINATION .
+)
+
+install(DIRECTORY engine/include/
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
