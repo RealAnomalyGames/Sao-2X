@@ -1,7 +1,8 @@
 #include "sao/scripting/script_component.hpp"
 #include "sao/scripting/script_runtime.hpp"
-
 #include "sao/scene/game_object.hpp"
+
+#include <utility>
 
 namespace sao {
 
@@ -22,13 +23,11 @@ bool ScriptComponent::is_loaded() const noexcept {
 }
 
 void ScriptComponent::on_initialize() {
-    if (!runtime_ || !runtime_->is_initialized()) {
-        if (runtime_) {
-            runtime_->initialize();
-        }
+    if (!runtime_) {
+        return;
     }
 
-    if (!runtime_) {
+    if (!runtime_->is_initialized() && !runtime_->initialize()) {
         return;
     }
 
@@ -40,7 +39,7 @@ void ScriptComponent::on_initialize() {
     );
 
     if (loaded_) {
-        started_ = runtime_->call_function(
+        runtime_->call_function(
             instance_reference_,
             "start",
             0.0f,
@@ -78,6 +77,7 @@ void ScriptComponent::on_destroy() {
     }
 
     loaded_ = false;
+    instance_reference_ = -2;
 }
 
 } // namespace sao
