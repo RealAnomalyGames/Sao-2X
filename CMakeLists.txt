@@ -38,69 +38,74 @@ if(NOT miniaudio_POPULATED)
     FetchContent_Populate(miniaudio)
 endif()
 
-# Lua 5.4 scripting runtime
+
+# Lua 5.4.8
 FetchContent_Declare(
     lua
     URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
 )
 
 FetchContent_GetProperties(lua)
+
 if(NOT lua_POPULATED)
     FetchContent_Populate(lua)
 endif()
 
-set(LUA_SOURCE_DIR "${lua_SOURCE_DIR}/src")
+set(SAO2X_LUA_SOURCES
+    ${lua_SOURCE_DIR}/src/lapi.c
+    ${lua_SOURCE_DIR}/src/lcode.c
+    ${lua_SOURCE_DIR}/src/lctype.c
+    ${lua_SOURCE_DIR}/src/ldebug.c
+    ${lua_SOURCE_DIR}/src/ldo.c
+    ${lua_SOURCE_DIR}/src/ldump.c
+    ${lua_SOURCE_DIR}/src/lfunc.c
+    ${lua_SOURCE_DIR}/src/lgc.c
+    ${lua_SOURCE_DIR}/src/llex.c
+    ${lua_SOURCE_DIR}/src/lmem.c
+    ${lua_SOURCE_DIR}/src/lobject.c
+    ${lua_SOURCE_DIR}/src/lopcodes.c
+    ${lua_SOURCE_DIR}/src/lparser.c
+    ${lua_SOURCE_DIR}/src/lstate.c
+    ${lua_SOURCE_DIR}/src/lstring.c
+    ${lua_SOURCE_DIR}/src/ltable.c
+    ${lua_SOURCE_DIR}/src/ltm.c
+    ${lua_SOURCE_DIR}/src/lundump.c
+    ${lua_SOURCE_DIR}/src/lvm.c
+    ${lua_SOURCE_DIR}/src/lzio.c
 
-set(LUA_SOURCES
-    ${LUA_SOURCE_DIR}/lapi.c
-    ${LUA_SOURCE_DIR}/lcode.c
-    ${LUA_SOURCE_DIR}/lctype.c
-    ${LUA_SOURCE_DIR}/ldebug.c
-    ${LUA_SOURCE_DIR}/ldo.c
-    ${LUA_SOURCE_DIR}/ldump.c
-    ${LUA_SOURCE_DIR}/lfunc.c
-    ${LUA_SOURCE_DIR}/lgc.c
-    ${LUA_SOURCE_DIR}/llex.c
-    ${LUA_SOURCE_DIR}/lmem.c
-    ${LUA_SOURCE_DIR}/lobject.c
-    ${LUA_SOURCE_DIR}/lopcodes.c
-    ${LUA_SOURCE_DIR}/lparser.c
-    ${LUA_SOURCE_DIR}/lstate.c
-    ${LUA_SOURCE_DIR}/lstring.c
-    ${LUA_SOURCE_DIR}/ltable.c
-    ${LUA_SOURCE_DIR}/ltm.c
-    ${LUA_SOURCE_DIR}/lundump.c
-    ${LUA_SOURCE_DIR}/lvm.c
-    ${LUA_SOURCE_DIR}/lzio.c
-    ${LUA_SOURCE_DIR}/lauxlib.c
-    ${LUA_SOURCE_DIR}/lbaselib.c
-    ${LUA_SOURCE_DIR}/lcorolib.c
-    ${LUA_SOURCE_DIR}/ldblib.c
-    ${LUA_SOURCE_DIR}/liolib.c
-    ${LUA_SOURCE_DIR}/lmathlib.c
-    ${LUA_SOURCE_DIR}/loadlib.c
-    ${LUA_SOURCE_DIR}/loslib.c
-    ${LUA_SOURCE_DIR}/lstrlib.c
-    ${LUA_SOURCE_DIR}/ltablib.c
-    ${LUA_SOURCE_DIR}/lutf8lib.c
-    ${LUA_SOURCE_DIR}/linit.c
+    ${lua_SOURCE_DIR}/src/lauxlib.c
+    ${lua_SOURCE_DIR}/src/lbaselib.c
+    ${lua_SOURCE_DIR}/src/lcorolib.c
+    ${lua_SOURCE_DIR}/src/ldblib.c
+    ${lua_SOURCE_DIR}/src/liolib.c
+    ${lua_SOURCE_DIR}/src/lmathlib.c
+    ${lua_SOURCE_DIR}/src/loadlib.c
+    ${lua_SOURCE_DIR}/src/loslib.c
+    ${lua_SOURCE_DIR}/src/lstrlib.c
+    ${lua_SOURCE_DIR}/src/ltablib.c
+    ${lua_SOURCE_DIR}/src/lutf8lib.c
+    ${lua_SOURCE_DIR}/src/linit.c
 )
 
-add_library(sao2x_lua STATIC ${LUA_SOURCES})
+add_library(sao2x_lua STATIC ${SAO2X_LUA_SOURCES})
 
-target_include_directories(sao2x_lua PUBLIC
-    "${LUA_SOURCE_DIR}"
+target_include_directories(sao2x_lua
+    PUBLIC
+        ${lua_SOURCE_DIR}/src
 )
 
 set_target_properties(sao2x_lua PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 
-if(UNIX AND NOT APPLE)
-    target_compile_definitions(sao2x_lua PRIVATE LUA_USE_LINUX)
-    target_link_libraries(sao2x_lua PUBLIC ${CMAKE_DL_LIBS} m)
-elseif(WIN32)
+if(WIN32)
     target_compile_definitions(sao2x_lua PRIVATE LUA_USE_WINDOWS)
+elseif(UNIX AND NOT APPLE)
+    target_compile_definitions(sao2x_lua PRIVATE LUA_USE_LINUX)
+    target_link_libraries(sao2x_lua PUBLIC
+        ${CMAKE_DL_LIBS}
+        m
+    )
 endif()
 
 find_package(Threads REQUIRED)
