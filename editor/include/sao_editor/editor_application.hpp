@@ -74,6 +74,8 @@ private:
     HWND hierarchy_control_ = nullptr;
     HWND viewport_control_ = nullptr;
     HWND inspector_name_ = nullptr;
+    HWND inspector_name_label_ = nullptr;
+    HWND inspector_labels_[9]{};
     HWND inspector_active_ = nullptr;
     HWND inspector_fields_[9]{};
     HWND assets_control_ = nullptr;
