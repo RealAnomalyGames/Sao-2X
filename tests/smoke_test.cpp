@@ -475,7 +475,7 @@ void test_filesystem() {
     }
 }
 
-void test__rendering_foundation() {
+void test_3d_rendering_foundation() {
     std::cout << "[TEST] 3D Rendering Foundation\n";
 
     using namespace sao;
