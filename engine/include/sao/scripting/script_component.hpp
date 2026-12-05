@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sao/scene/component.hpp"
+
 #include <string>
 
 namespace sao {
@@ -9,12 +10,7 @@ class ScriptRuntime;
 
 class ScriptComponent : public Component {
 public:
-    ScriptComponent(
-        ScriptRuntime& runtime,
-        std::string script_path
-    );
-
-    ~ScriptComponent() override = default;
+    ScriptComponent(ScriptRuntime& runtime, std::string script_path);
 
     const std::string& script_path() const noexcept;
     bool is_loaded() const noexcept;
@@ -31,7 +27,6 @@ private:
     int instance_reference_ = -2;
 
     bool loaded_ = false;
-    bool started_ = false;
 };
 
 } // namespace sao
