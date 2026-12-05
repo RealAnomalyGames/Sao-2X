@@ -257,14 +257,6 @@ if(MINGW)
     )
 endif()
 
-if(MINGW)
-    target_link_options(sao2x_editor PRIVATE
-        -static
-        -static-libgcc
-        -static-libstdc++
-    )
-endif()
-
 target_link_libraries(sao2x PRIVATE
     sao2x_lua
     Threads::Threads
@@ -307,6 +299,14 @@ target_compile_features(sao2x_editor
 set_target_properties(sao2x_editor PROPERTIES
     OUTPUT_NAME "Sao2XEditor"
 )
+
+if(MINGW)
+    target_link_options(sao2x_editor PRIVATE
+        -static
+        -static-libgcc
+        -static-libstdc++
+    )
+endif()
 
 if(WIN32)
     target_link_libraries(sao2x_editor
