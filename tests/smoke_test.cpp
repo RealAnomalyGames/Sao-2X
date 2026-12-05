@@ -21,6 +21,7 @@
 #include "sao/physics/physics_types.hpp"
 #include "sao/animation/animation.hpp"
 #include "sao/ui/ui.hpp"
+#include "sao/assets/asset_pipeline.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -1445,6 +1446,169 @@ void test_ui_system() {
     std::cout << "[PASS] UI System\n";
 }
 
+
+void test_asset_pipeline() {
+    namespace fs = std::filesystem;
+
+    std::cout << "[TEST] Asset Pipeline\n";
+
+    const fs::path root =
+        fs::temp_directory_path() / "sao2x_asset_pipeline_test";
+
+    fs::remove_all(root);
+    fs::create_directories(root / "models");
+    fs::create_directories(root / "fonts");
+    fs::create_directories(root / "materials");
+    fs::create_directories(root / "misc");
+
+    // Create a simple OBJ model.
+    {
+        std::ofstream file(root / "models" / "triangle.obj");
+
+        file << "v 0 0 0\n";
+        file << "v 1 0 0\n";
+        file << "v 0 1 0\n";
+        file << "f 1 2 3\n";
+    }
+
+    // Create a BMFont descriptor.
+    {
+        std::ofstream file(root / "fonts" / "test.fnt");
+
+        file << "info face=\"TestFont\" size=16\n";
+        file << "common lineHeight=16 base=12 "
+                "scaleW=64 scaleH=64 pages=1 packed=0\n";
+        file << "page id=0 file=\"test.bmp\"\n";
+        file << "chars count=2\n";
+        file << "char id=32 x=0 y=0 width=0 height=0 "
+                "xoffset=0 yoffset=0 xadvance=5 page=0 chnl=0\n";
+        file << "char id=65 x=1 y=1 width=8 height=10 "
+                "xoffset=0 yoffset=1 xadvance=9 page=0 chnl=0\n";
+    }
+
+    // Create a material.
+    {
+        std::ofstream file(root / "materials" / "test.mat");
+
+        file << "diffuse = 0.8, 0.7, 0.6\n";
+        file << "ambient = 0.1, 0.1, 0.1\n";
+        file << "specular = 0.5, 0.5, 0.5\n";
+        file << "shininess = 32\n";
+        file << "opacity = 0.75\n";
+        file << "diffuse_texture = ../textures/albedo.bmp\n";
+    }
+
+    // Create a generic binary resource.
+    {
+        std::ofstream file(root / "misc" / "data.bin",
+                           std::ios::binary);
+
+        const char bytes[] = {1, 2, 3, 4};
+        file.write(bytes, sizeof(bytes));
+    }
+
+    sao::AssetPipeline pipeline;
+
+    // Asset type identification.
+    assert(
+        sao::AssetPipeline::type_from_path("image.bmp") ==
+        sao::AssetType::Texture
+    );
+
+    assert(
+        sao::AssetPipeline::type_from_path("sound.wav") ==
+        sao::AssetType::Audio
+    );
+
+    assert(
+        sao::AssetPipeline::type_from_path("model.obj") ==
+        sao::AssetType::Model
+    );
+
+    assert(
+        sao::AssetPipeline::type_from_path("font.fnt") ==
+        sao::AssetType::Font
+    );
+
+    assert(
+        sao::AssetPipeline::type_from_path("surface.mat") ==
+        sao::AssetType::Material
+    );
+
+    // Directory scanning.
+    const auto scanned = pipeline.scan(root.string());
+
+    assert(!scanned.empty());
+    assert(scanned.size() == 4);
+
+    assert(
+        pipeline.find_asset(
+            (root / "models" / "triangle.obj").string()
+        ) != nullptr
+    );
+
+    // Model import.
+    auto model = pipeline.load_model(
+        (root / "models" / "triangle.obj").string()
+    );
+
+    assert(model != nullptr);
+    assert(!model->mesh.empty());
+
+    // Font import.
+    auto font = pipeline.load_font(
+        (root / "fonts" / "test.fnt").string()
+    );
+
+    assert(font != nullptr);
+    assert(font->is_valid());
+    assert(font->line_height == 16);
+    assert(font->glyphs.count(65) == 1);
+    assert(font->pages.size() == 1);
+
+    // Material import.
+    auto material = pipeline.load_material(
+        (root / "materials" / "test.mat").string()
+    );
+
+    assert(material != nullptr);
+    assert(material->material.shininess == 32.0f);
+    assert(material->material.opacity == 0.75f);
+    assert(!material->diffuse_texture.empty());
+
+    // Generic binary resource loading.
+    auto binary = pipeline.load_binary(
+        (root / "misc" / "data.bin").string()
+    );
+
+    assert(binary != nullptr);
+    assert(binary->size() == 4);
+    assert((*binary)[0] == 1);
+    assert((*binary)[3] == 4);
+
+    // Cache behavior.
+    auto second_font = pipeline.load_font(
+        (root / "fonts" / "test.fnt").string()
+    );
+
+    assert(second_font == font);
+    assert(pipeline.cached_asset_count() == 4);
+
+    // Unloading and clearing.
+    assert(pipeline.unload(
+        (root / "misc" / "data.bin").string()
+    ));
+
+    assert(pipeline.cached_asset_count() == 3);
+
+    pipeline.clear_cache();
+    assert(pipeline.cached_asset_count() == 0);
+
+    fs::remove_all(root);
+
+    std::cout << "[PASS] Asset Pipeline\n";
+}
+
 int main() {
     try {
         test_resource_manager();
@@ -1459,6 +1623,7 @@ int main() {
         test_physics_system();
         test_animation_system();
         test_ui_system();
+        test_asset_pipeline();
 
         return 0;
     }
