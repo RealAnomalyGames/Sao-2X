@@ -1,6 +1,9 @@
 #include "sao/scripting/scene_script.hpp"
 #include "sao/scripting/script_runtime.hpp"
+
 #include "sao/scene/scene.hpp"
+
+#include <utility>
 
 namespace sao {
 
@@ -19,6 +22,10 @@ SceneScript::~SceneScript() {
 }
 
 bool SceneScript::initialize() {
+    if (loaded_) {
+        return true;
+    }
+
     if (!runtime_ || !scene_) {
         return false;
     }
@@ -77,6 +84,7 @@ void SceneScript::shutdown() {
     }
 
     loaded_ = false;
+    instance_reference_ = -2;
 }
 
 bool SceneScript::is_loaded() const noexcept {
