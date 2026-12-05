@@ -466,8 +466,6 @@ void EditorApplication::resize_controls() {
         TRUE
     );
 
-    (void)name_label;
-
     y += 22;
 
     MoveWindow(
