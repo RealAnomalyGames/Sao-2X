@@ -11,7 +11,7 @@ endif()
 project(Sao2X
     VERSION ${SAO2X_VERSION}
     DESCRIPTION "Sao-2X Game Engine"
-    LANGUAGES CXX
+    LANGUAGES C CXX
 )
 
 set(CMAKE_CXX_STANDARD 17)
