@@ -114,8 +114,6 @@ private:
     UIManager* ui_ = nullptr;
     AssetPipeline* assets_ = nullptr;
 
-    Context active_context_{};
-
     std::string last_error_;
 };
 
