@@ -14,9 +14,7 @@ class ScriptRuntime;
 
 struct Prefab {
     std::string name;
-
     Transform transform{};
-
     bool active = true;
 
     std::vector<std::string> scripts;
@@ -37,6 +35,13 @@ public:
         Scene& scene,
         const std::string& name
     );
+
+    bool save_file(
+        const std::string& path,
+        const std::string& name
+    ) const;
+
+    bool load_file(const std::string& path);
 
     std::size_t prefab_count() const noexcept;
     void clear();
