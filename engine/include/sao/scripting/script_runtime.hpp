@@ -58,6 +58,26 @@ public:
     const std::string& last_error() const noexcept;
     void clear_error() noexcept;
 
+    struct Context {
+        GameObject* object = nullptr;
+        Scene* scene = nullptr;
+    };
+
+    static ScriptRuntime* current() noexcept {
+        return active_runtime_;
+    }
+
+    Context& active_context() noexcept {
+        return active_context_;
+    }
+
+    InputManager* input_manager() const noexcept { return input_; }
+    SceneManager* scene_manager() const noexcept { return scenes_; }
+    AudioManager* audio_manager() const noexcept { return audio_; }
+    PhysicsManager* physics_manager() const noexcept { return physics_; }
+    UIManager* ui_manager() const noexcept { return ui_; }
+    AssetPipeline* asset_pipeline() const noexcept { return assets_; }
+
 private:
     friend class ScriptComponent;
     friend class SceneScript;
