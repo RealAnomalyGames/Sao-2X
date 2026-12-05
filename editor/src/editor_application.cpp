@@ -313,6 +313,15 @@ void EditorApplication::create_controls() {
         ID_NAME
     );
 
+    inspector_name_label_ = create_control(
+        window_,
+        "STATIC",
+        "Object Name",
+        SS_LEFT,
+        0, 0, 100, 20,
+        0
+    );
+
     inspector_active_ = create_control(
         window_,
         "BUTTON",
@@ -336,6 +345,15 @@ void EditorApplication::create_controls() {
             WS_BORDER | ES_AUTOHSCROLL,
             0, 0, 100, 24,
             ID_POSITION_X + i
+        );
+
+        inspector_labels_[i] = create_control(
+            window_,
+            "STATIC",
+            labels[i],
+            SS_LEFT,
+            0, 0, 95, 22,
+            0
         );
 
         (void)labels[i];
@@ -419,7 +437,7 @@ void EditorApplication::resize_controls() {
         h.x + padding,
         h.y + 32,
         h.width - padding * 2,
-        h.height - 40,
+        h.height - 80,
         TRUE
     );
 
@@ -439,13 +457,13 @@ void EditorApplication::resize_controls() {
 
     int y = i.y + 12;
 
-    HWND name_label = CreateWindowExA(
-        0, "STATIC", "Object Name",
-        WS_CHILD | WS_VISIBLE,
-        inspector_x, y,
-        inspector_width, 20,
-        window_, nullptr,
-        GetModuleHandleA(nullptr), nullptr
+    MoveWindow(
+        inspector_name_label_,
+        inspector_x,
+        y,
+        inspector_width,
+        20,
+        TRUE
     );
 
     (void)name_label;
@@ -481,16 +499,13 @@ void EditorApplication::resize_controls() {
     };
 
     for (int index = 0; index < 9; ++index) {
-        create_control(
-            window_,
-            "STATIC",
-            labels[index],
-            SS_LEFT,
+        MoveWindow(
+            inspector_labels_[index],
             inspector_x,
             y,
             95,
             22,
-            0
+            TRUE
         );
 
         MoveWindow(
