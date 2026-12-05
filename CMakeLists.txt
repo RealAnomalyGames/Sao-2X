@@ -160,6 +160,12 @@ set(SAO2X_SOURCES
     engine/src/ui/ui.cpp
 
     engine/src/assets/asset_pipeline.cpp
+
+    engine/src/scripting/script_runtime.cpp
+    engine/src/scripting/script_component.cpp
+    engine/src/scripting/scene_script.cpp
+    engine/src/scripting/native_script.cpp
+    engine/src/scripting/prefab.cpp
 )
 
 # --------------------------------------------------
@@ -245,6 +251,8 @@ if(MINGW)
         -static-libstdc++
     )
 endif()
+
+target_link_libraries(sao2x PRIVATE sao2x_lua)
 
 # --------------------------------------------------
 # Tests
