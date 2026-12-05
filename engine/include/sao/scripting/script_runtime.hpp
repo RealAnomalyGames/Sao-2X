@@ -7,9 +7,7 @@
 #include "sao/assets/asset_pipeline.hpp"
 #include "sao/ui/ui.hpp"
 
-#include <memory>
 #include <string>
-#include <unordered_map>
 
 struct lua_State;
 
@@ -83,34 +81,47 @@ private:
 
     static ScriptRuntime* from_state(lua_State* state);
 
-    static int lua_object_get_name(lua_State* state);
-    static int lua_object_set_name(lua_State* state);
-    static int lua_object_get_position(lua_State* state);
-    static int lua_object_set_position(lua_State* state);
-    static int lua_object_get_active(lua_State* state);
-    static int lua_object_set_active(lua_State* state);
+    static int object_get_name(lua_State*);
+    static int object_set_name(lua_State*);
+    static int object_get_position(lua_State*);
+    static int object_set_position(lua_State*);
+    static int object_get_rotation(lua_State*);
+    static int object_set_rotation(lua_State*);
+    static int object_get_scale(lua_State*);
+    static int object_set_scale(lua_State*);
+    static int object_is_active(lua_State*);
+    static int object_set_active(lua_State*);
 
-    static int lua_input_key_down(lua_State* state);
-    static int lua_input_key_pressed(lua_State* state);
-    static int lua_input_key_released(lua_State* state);
+    static int input_key_down(lua_State*);
+    static int input_key_pressed(lua_State*);
+    static int input_key_released(lua_State*);
 
-    static int lua_audio_play(lua_State* state);
-    static int lua_audio_play_music(lua_State* state);
-    static int lua_audio_stop_music(lua_State* state);
-    static int lua_audio_pause_music(lua_State* state);
-    static int lua_audio_resume_music(lua_State* state);
+    static int audio_play(lua_State*);
+    static int audio_play_music(lua_State*);
+    static int audio_stop_music(lua_State*);
+    static int audio_pause_music(lua_State*);
+    static int audio_resume_music(lua_State*);
 
-    static int lua_scene_load(lua_State* state);
-    static int lua_scene_create_object(lua_State* state);
-    static int lua_scene_destroy_object(lua_State* state);
+    static int scene_load(lua_State*);
+    static int scene_create_object(lua_State*);
+    static int scene_destroy_object(lua_State*);
+    static int scene_instantiate(lua_State*);
 
-    static int lua_physics_apply_force(lua_State* state);
-    static int lua_physics_apply_impulse(lua_State* state);
-    static int lua_physics_set_velocity(lua_State* state);
+    static int physics_apply_force(lua_State*);
+    static int physics_apply_impulse(lua_State*);
+    static int physics_set_velocity(lua_State*);
+    static int physics_get_velocity(lua_State*);
 
-    static int lua_time_delta(lua_State* state);
+    static int animation_is_playing(lua_State*);
 
-    static int lua_assets_load_audio(lua_State* state);
+    static int ui_create_label(lua_State*);
+    static int ui_create_button(lua_State*);
+    static int ui_set_text(lua_State*);
+    static int ui_set_position(lua_State*);
+
+    static int time_delta(lua_State*);
+
+    static int assets_load_audio(lua_State*);
 
     lua_State* state_ = nullptr;
 
