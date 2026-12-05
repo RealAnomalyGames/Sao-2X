@@ -263,6 +263,53 @@ target_link_libraries(sao2x PRIVATE
     ${CMAKE_DL_LIBS}
 )
 
+# ------------------------------------------------------------
+# Sao-2X Visual Editor
+# ------------------------------------------------------------
+
+if(WIN32)
+    add_executable(sao2x_editor WIN32
+        editor/src/main.cpp
+    )
+
+    target_link_libraries(sao2x_editor PRIVATE
+        Sao2X::Engine
+        user32
+        gdi32
+    )
+
+    target_include_directories(sao2x_editor PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/engine/include
+    )
+
+    target_compile_features(sao2x_editor PRIVATE cxx_std_17)
+
+    target_compile_definitions(sao2x_editor PRIVATE
+        UNICODE
+        _UNICODE
+        WIN32_LEAN_AND_MEAN
+        NOMINMAX
+    )
+
+    if(MINGW)
+        target_link_options(sao2x_editor PRIVATE
+            -municode
+            -static
+            -static-libgcc
+            -static-libstdc++
+        )
+    endif()
+
+    set_target_properties(sao2x_editor PROPERTIES
+        OUTPUT_NAME "Sao2XEditor"
+    )
+
+    # Install the editor executable directly into the package root.
+    install(TARGETS sao2x_editor
+        RUNTIME DESTINATION .
+    )
+endif()
+
 # --------------------------------------------------
 # Tests
 # --------------------------------------------------
