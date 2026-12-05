@@ -1,21 +1,23 @@
 #pragma once
 
-#include "sao/scene/scene.hpp"
+#include "sao/audio/audio_manager.hpp"
+#include "sao/input/input_manager.hpp"
+#include "sao/physics/physics_manager.hpp"
+#include "sao/scene/scene_manager.hpp"
+#include "sao/assets/asset_pipeline.hpp"
+#include "sao/ui/ui.hpp"
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 struct lua_State;
 
 namespace sao {
 
-class InputManager;
-class SceneManager;
-class AudioManager;
-class PhysicsManager;
-class UIManager;
-class AssetPipeline;
 class GameObject;
+class Scene;
+class PrefabManager;
 
 class ScriptRuntime {
 public:
@@ -34,76 +36,81 @@ public:
     void set_scene_manager(SceneManager* manager) noexcept;
     void set_audio_manager(AudioManager* manager) noexcept;
     void set_physics_manager(PhysicsManager* manager) noexcept;
-    void set_ui_manager(UIManager* manager) noexcept;
     void set_asset_pipeline(AssetPipeline* pipeline) noexcept;
+    void set_ui_manager(UIManager* manager) noexcept;
+    void set_prefab_manager(PrefabManager* manager) noexcept;
 
     bool execute_string(
         const std::string& source,
-        const std::string& chunk_name = "script"
+        GameObject* object = nullptr,
+        Scene* scene = nullptr,
+        float delta_time = 0.0f
     );
 
-    bool execute_file(const std::string& path);
+    bool execute_file(
+        const std::string& path,
+        GameObject* object = nullptr,
+        Scene* scene = nullptr,
+        float delta_time = 0.0f
+    );
 
-    int create_instance(
-        const std::string& source,
+    bool create_instance(
+        const std::string& path,
         GameObject* object,
-        Scene* scene
+        Scene* scene,
+        int& instance_reference
     );
 
-    bool call_start(int instance);
-    bool call_update(int instance, float delta_time);
-    bool call_collision(int instance, GameObject* other);
-    void destroy_instance(int instance);
+    bool call_function(
+        int instance_reference,
+        const std::string& function,
+        float delta_time = 0.0f,
+        GameObject* object = nullptr,
+        Scene* scene = nullptr
+    );
+
+    void destroy_instance(int instance_reference);
 
     const std::string& last_error() const noexcept;
-    void clear_error() noexcept;
-
-    struct Context {
-        GameObject* object = nullptr;
-        Scene* scene = nullptr;
-    };
-
-    static ScriptRuntime* current() noexcept {
-        return active_runtime_;
-    }
-
-    Context& active_context() noexcept {
-        return active_context_;
-    }
-
-    InputManager* input_manager() const noexcept { return input_; }
-    SceneManager* scene_manager() const noexcept { return scenes_; }
-    AudioManager* audio_manager() const noexcept { return audio_; }
-    PhysicsManager* physics_manager() const noexcept { return physics_; }
-    UIManager* ui_manager() const noexcept { return ui_; }
-    AssetPipeline* asset_pipeline() const noexcept { return assets_; }
+    void clear_error();
 
 private:
     friend class ScriptComponent;
     friend class SceneScript;
 
-    struct Context {
-        GameObject* object = nullptr;
-        Scene* scene = nullptr;
-    };
+    void register_api();
+    void set_context(GameObject* object, Scene* scene, float delta_time);
 
-    bool register_api();
-    bool run_callback(
-        int instance,
-        const char* function,
-        float delta_time = 0.0f,
-        GameObject* other = nullptr
-    );
+    static ScriptRuntime* from_state(lua_State* state);
 
-    bool report_lua_error(const std::string& operation);
+    static int lua_object_get_name(lua_State* state);
+    static int lua_object_set_name(lua_State* state);
+    static int lua_object_get_position(lua_State* state);
+    static int lua_object_set_position(lua_State* state);
+    static int lua_object_get_active(lua_State* state);
+    static int lua_object_set_active(lua_State* state);
 
-    void push_engine_api(const Context& context);
-    void synchronize_object_from_lua(
-        int environment,
-        GameObject* object
-    );
+    static int lua_input_key_down(lua_State* state);
+    static int lua_input_key_pressed(lua_State* state);
+    static int lua_input_key_released(lua_State* state);
 
-    static ScriptRuntime* active_runtime_;
+    static int lua_audio_play(lua_State* state);
+    static int lua_audio_play_music(lua_State* state);
+    static int lua_audio_stop_music(lua_State* state);
+    static int lua_audio_pause_music(lua_State* state);
+    static int lua_audio_resume_music(lua_State* state);
+
+    static int lua_scene_load(lua_State* state);
+    static int lua_scene_create_object(lua_State* state);
+    static int lua_scene_destroy_object(lua_State* state);
+
+    static int lua_physics_apply_force(lua_State* state);
+    static int lua_physics_apply_impulse(lua_State* state);
+    static int lua_physics_set_velocity(lua_State* state);
+
+    static int lua_time_delta(lua_State* state);
+
+    static int lua_assets_load_audio(lua_State* state);
 
     lua_State* state_ = nullptr;
 
@@ -111,8 +118,13 @@ private:
     SceneManager* scenes_ = nullptr;
     AudioManager* audio_ = nullptr;
     PhysicsManager* physics_ = nullptr;
-    UIManager* ui_ = nullptr;
     AssetPipeline* assets_ = nullptr;
+    UIManager* ui_ = nullptr;
+    PrefabManager* prefabs_ = nullptr;
+
+    GameObject* current_object_ = nullptr;
+    Scene* current_scene_ = nullptr;
+    float current_delta_ = 0.0f;
 
     std::string last_error_;
 };
