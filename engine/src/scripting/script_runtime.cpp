@@ -6,9 +6,11 @@
 #include "sao/scene/scene.hpp"
 #include "sao/scripting/prefab.hpp"
 
+extern "C" {
 #include <lua.h>
 #include <lauxlib.h>
 #include <lualib.h>
+}
 
 #include <cstdint>
 #include <memory>
