@@ -1,14 +1,17 @@
 #include "sao/scripting/script_runtime.hpp"
+
+#include "sao/animation/animation.hpp"
 #include "sao/physics/physics_body.hpp"
 #include "sao/scene/game_object.hpp"
 #include "sao/scene/scene.hpp"
+#include "sao/scripting/prefab.hpp"
 
 #include <lua.h>
 #include <lauxlib.h>
 #include <lualib.h>
 
-#include <algorithm>
-#include <filesystem>
+#include <cstdint>
+#include <memory>
 
 namespace sao {
 
@@ -28,41 +31,40 @@ void push_vector(lua_State* state, const Vector3& value) {
 }
 
 Vector3 read_vector(lua_State* state, int index) {
-    Vector3 result{};
+    Vector3 value{};
 
     lua_getfield(state, index, "x");
-    result.x = static_cast<float>(luaL_optnumber(state, -1, 0.0));
+    value.x = static_cast<float>(luaL_optnumber(state, -1, 0));
     lua_pop(state, 1);
 
     lua_getfield(state, index, "y");
-    result.y = static_cast<float>(luaL_optnumber(state, -1, 0.0));
+    value.y = static_cast<float>(luaL_optnumber(state, -1, 0));
     lua_pop(state, 1);
 
     lua_getfield(state, index, "z");
-    result.z = static_cast<float>(luaL_optnumber(state, -1, 0.0));
+    value.z = static_cast<float>(luaL_optnumber(state, -1, 0));
     lua_pop(state, 1);
 
-    return result;
+    return value;
 }
 
 void register_function(
     lua_State* state,
-    const char* table,
-    const char* name,
+    const char* table_name,
+    const char* function_name,
     lua_CFunction function
 ) {
-    lua_getglobal(state, table);
+    lua_getglobal(state, table_name);
 
     if (!lua_istable(state, -1)) {
         lua_pop(state, 1);
         lua_newtable(state);
         lua_pushvalue(state, -1);
-        lua_setglobal(state, table);
+        lua_setglobal(state, table_name);
     }
 
     lua_pushcfunction(state, function);
-    lua_setfield(state, -2, name);
-
+    lua_setfield(state, -2, function_name);
     lua_pop(state, 1);
 }
 
@@ -82,7 +84,7 @@ bool ScriptRuntime::initialize() {
     state_ = luaL_newstate();
 
     if (!state_) {
-        last_error_ = "Could not create Lua state.";
+        last_error_ = "Failed to create Lua state.";
         return false;
     }
 
@@ -142,85 +144,84 @@ void ScriptRuntime::set_prefab_manager(PrefabManager* manager) noexcept {
 
 ScriptRuntime* ScriptRuntime::from_state(lua_State* state) {
     lua_getfield(state, LUA_REGISTRYINDEX, "sao_runtime");
+
     auto* runtime = static_cast<ScriptRuntime*>(
         lua_touserdata(state, -1)
     );
+
     lua_pop(state, 1);
     return runtime;
 }
 
 void ScriptRuntime::register_api() {
-    // Object API
     lua_newtable(state_);
     lua_setglobal(state_, "Object");
 
-    register_function(state_, "Object", "get_name",
-                      lua_object_get_name);
-    register_function(state_, "Object", "set_name",
-                      lua_object_set_name);
-    register_function(state_, "Object", "get_position",
-                      lua_object_get_position);
-    register_function(state_, "Object", "set_position",
-                      lua_object_set_position);
-    register_function(state_, "Object", "is_active",
-                      lua_object_get_active);
-    register_function(state_, "Object", "set_active",
-                      lua_object_set_active);
+    register_function(state_, "Object", "get_name", object_get_name);
+    register_function(state_, "Object", "set_name", object_set_name);
+    register_function(state_, "Object", "get_position", object_get_position);
+    register_function(state_, "Object", "set_position", object_set_position);
+    register_function(state_, "Object", "get_rotation", object_get_rotation);
+    register_function(state_, "Object", "set_rotation", object_set_rotation);
+    register_function(state_, "Object", "get_scale", object_get_scale);
+    register_function(state_, "Object", "set_scale", object_set_scale);
+    register_function(state_, "Object", "is_active", object_is_active);
+    register_function(state_, "Object", "set_active", object_set_active);
 
-    // Input API
     lua_newtable(state_);
     lua_setglobal(state_, "Input");
 
-    register_function(state_, "Input", "is_key_down",
-                      lua_input_key_down);
-    register_function(state_, "Input", "is_key_pressed",
-                      lua_input_key_pressed);
-    register_function(state_, "Input", "is_key_released",
-                      lua_input_key_released);
+    register_function(state_, "Input", "is_key_down", input_key_down);
+    register_function(state_, "Input", "is_key_pressed", input_key_pressed);
+    register_function(state_, "Input", "is_key_released", input_key_released);
 
-    // Audio API
     lua_newtable(state_);
     lua_setglobal(state_, "Audio");
 
-    register_function(state_, "Audio", "play", lua_audio_play);
-    register_function(state_, "Audio", "play_music", lua_audio_play_music);
-    register_function(state_, "Audio", "stop_music", lua_audio_stop_music);
-    register_function(state_, "Audio", "pause_music", lua_audio_pause_music);
-    register_function(state_, "Audio", "resume_music", lua_audio_resume_music);
+    register_function(state_, "Audio", "play", audio_play);
+    register_function(state_, "Audio", "play_music", audio_play_music);
+    register_function(state_, "Audio", "stop_music", audio_stop_music);
+    register_function(state_, "Audio", "pause_music", audio_pause_music);
+    register_function(state_, "Audio", "resume_music", audio_resume_music);
 
-    // Scene API
     lua_newtable(state_);
     lua_setglobal(state_, "Scene");
 
-    register_function(state_, "Scene", "load", lua_scene_load);
-    register_function(state_, "Scene", "create_object",
-                      lua_scene_create_object);
-    register_function(state_, "Scene", "destroy_object",
-                      lua_scene_destroy_object);
+    register_function(state_, "Scene", "load", scene_load);
+    register_function(state_, "Scene", "create_object", scene_create_object);
+    register_function(state_, "Scene", "destroy_object", scene_destroy_object);
+    register_function(state_, "Scene", "instantiate", scene_instantiate);
 
-    // Physics API
     lua_newtable(state_);
     lua_setglobal(state_, "Physics");
 
-    register_function(state_, "Physics", "apply_force",
-                      lua_physics_apply_force);
-    register_function(state_, "Physics", "apply_impulse",
-                      lua_physics_apply_impulse);
-    register_function(state_, "Physics", "set_velocity",
-                      lua_physics_set_velocity);
+    register_function(state_, "Physics", "apply_force", physics_apply_force);
+    register_function(state_, "Physics", "apply_impulse", physics_apply_impulse);
+    register_function(state_, "Physics", "set_velocity", physics_set_velocity);
+    register_function(state_, "Physics", "get_velocity", physics_get_velocity);
 
-    // Time API
+    lua_newtable(state_);
+    lua_setglobal(state_, "Animation");
+
+    register_function(state_, "Animation", "is_playing", animation_is_playing);
+
+    lua_newtable(state_);
+    lua_setglobal(state_, "UI");
+
+    register_function(state_, "UI", "create_label", ui_create_label);
+    register_function(state_, "UI", "create_button", ui_create_button);
+    register_function(state_, "UI", "set_text", ui_set_text);
+    register_function(state_, "UI", "set_position", ui_set_position);
+
     lua_newtable(state_);
     lua_setglobal(state_, "Time");
 
-    register_function(state_, "Time", "delta", lua_time_delta);
+    register_function(state_, "Time", "delta", time_delta);
 
-    // Asset API
     lua_newtable(state_);
     lua_setglobal(state_, "Assets");
 
-    register_function(state_, "Assets", "load_audio",
-                      lua_assets_load_audio);
+    register_function(state_, "Assets", "load_audio", assets_load_audio);
 }
 
 void ScriptRuntime::set_context(
@@ -307,58 +308,40 @@ bool ScriptRuntime::create_instance(
         return false;
     }
 
-    // Each script receives its own environment table.
+    // Stack: [chunk]
     lua_newtable(state_);
 
+    // Give this script a private environment with standard Lua globals
+    // available through its metatable.
     lua_newtable(state_);
     lua_pushglobaltable(state_);
     lua_setfield(state_, -2, "__index");
     lua_setmetatable(state_, -2);
 
-    // Give the script an object table containing its current properties.
-    lua_newtable(state_);
+    // Stack: [chunk, environment]
+    lua_pushvalue(state_, -1);
 
-    if (object) {
-        lua_pushstring(state_, object->name().c_str());
-        lua_setfield(state_, -2, "name");
+    // Retain the environment before assigning it to the chunk.
+    const int environment_reference =
+        luaL_ref(state_, LUA_REGISTRYINDEX);
 
-        lua_pushboolean(state_, object->is_active());
-        lua_setfield(state_, -2, "active");
-
-        push_vector(state_, object->transform().position);
-        lua_setfield(state_, -2, "position");
-
-        push_vector(state_, object->transform().rotation);
-        lua_setfield(state_, -2, "rotation");
-
-        push_vector(state_, object->transform().scale);
-        lua_setfield(state_, -2, "scale");
-    }
-
-    lua_setfield(state_, -2, "Object");
-
-    // Set the script's _ENV upvalue.
-    lua_setupvalue(state_, -2, 1);
-
-    if (lua_pcall(state_, 0, 0, 0) != LUA_OK) {
-        last_error_ = lua_tostring(state_, -1);
+    // Set the chunk's _ENV to this script's private environment.
+    if (!lua_setupvalue(state_, -2, 1)) {
+        luaL_unref(state_, LUA_REGISTRYINDEX, environment_reference);
         lua_pop(state_, 1);
+        last_error_ = "Lua chunk has no _ENV upvalue.";
         return false;
     }
 
-    // Store the environment in the registry.
-    // The environment is still on the stack.
-    lua_pop(state_, 1);
+    // Stack: [chunk]
+    if (lua_pcall(state_, 0, 0, 0) != LUA_OK) {
+        last_error_ = lua_tostring(state_, -1);
+        lua_pop(state_, 1);
+        luaL_unref(state_, LUA_REGISTRYINDEX, environment_reference);
+        return false;
+    }
 
-    // Create a fresh environment for callbacks.
-    lua_newtable(state_);
-    lua_newtable(state_);
-    lua_pushglobaltable(state_);
-    lua_setfield(state_, -2, "__index");
-    lua_setmetatable(state_, -2);
-
-    instance_reference = luaL_ref(state_, LUA_REGISTRYINDEX);
-
+    instance_reference = environment_reference;
     last_error_.clear();
     return true;
 }
@@ -376,11 +359,15 @@ bool ScriptRuntime::call_function(
 
     set_context(object, scene, delta_time);
 
+    // Resolve callbacks in the same private environment that executed
+    // the script's top-level code.
     lua_rawgeti(state_, LUA_REGISTRYINDEX, instance_reference);
     lua_getfield(state_, -1, function.c_str());
+    lua_remove(state_, -2);
 
+    // Lifecycle callbacks are optional.
     if (!lua_isfunction(state_, -1)) {
-        lua_pop(state_, 2);
+        lua_pop(state_, 1);
         return true;
     }
 
@@ -388,11 +375,10 @@ bool ScriptRuntime::call_function(
 
     if (lua_pcall(state_, 1, 0, 0) != LUA_OK) {
         last_error_ = lua_tostring(state_, -1);
-        lua_pop(state_, 2);
+        lua_pop(state_, 1);
         return false;
     }
 
-    lua_pop(state_, 1);
     last_error_.clear();
     return true;
 }
@@ -403,19 +389,9 @@ void ScriptRuntime::destroy_instance(int instance_reference) {
     }
 }
 
-const std::string& ScriptRuntime::last_error() const noexcept {
-    return last_error_;
-}
+// Object API
 
-void ScriptRuntime::clear_error() {
-    last_error_.clear();
-}
-
-// -----------------------------------------------------------------------------
-// Object
-// -----------------------------------------------------------------------------
-
-int ScriptRuntime::lua_object_get_name(lua_State* state) {
+int ScriptRuntime::object_get_name(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (!runtime || !runtime->current_object_) {
@@ -427,7 +403,7 @@ int ScriptRuntime::lua_object_get_name(lua_State* state) {
     return 1;
 }
 
-int ScriptRuntime::lua_object_set_name(lua_State* state) {
+int ScriptRuntime::object_set_name(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (runtime && runtime->current_object_) {
@@ -437,7 +413,7 @@ int ScriptRuntime::lua_object_set_name(lua_State* state) {
     return 0;
 }
 
-int ScriptRuntime::lua_object_get_position(lua_State* state) {
+int ScriptRuntime::object_get_position(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (!runtime || !runtime->current_object_) {
@@ -449,18 +425,61 @@ int ScriptRuntime::lua_object_get_position(lua_State* state) {
     return 1;
 }
 
-int ScriptRuntime::lua_object_set_position(lua_State* state) {
+int ScriptRuntime::object_set_position(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (runtime && runtime->current_object_) {
-        runtime->current_object_->transform().position =
-            read_vector(state, 1);
+        runtime->current_object_->transform().position = read_vector(state, 1);
     }
 
     return 0;
 }
 
-int ScriptRuntime::lua_object_get_active(lua_State* state) {
+int ScriptRuntime::object_get_rotation(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    if (!runtime || !runtime->current_object_) {
+        lua_pushnil(state);
+        return 1;
+    }
+
+    push_vector(state, runtime->current_object_->transform().rotation);
+    return 1;
+}
+
+int ScriptRuntime::object_set_rotation(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    if (runtime && runtime->current_object_) {
+        runtime->current_object_->transform().rotation = read_vector(state, 1);
+    }
+
+    return 0;
+}
+
+int ScriptRuntime::object_get_scale(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    if (!runtime || !runtime->current_object_) {
+        lua_pushnil(state);
+        return 1;
+    }
+
+    push_vector(state, runtime->current_object_->transform().scale);
+    return 1;
+}
+
+int ScriptRuntime::object_set_scale(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    if (runtime && runtime->current_object_) {
+        runtime->current_object_->transform().scale = read_vector(state, 1);
+    }
+
+    return 0;
+}
+
+int ScriptRuntime::object_is_active(lua_State* state) {
     auto* runtime = from_state(state);
 
     lua_pushboolean(
@@ -472,7 +491,7 @@ int ScriptRuntime::lua_object_get_active(lua_State* state) {
     return 1;
 }
 
-int ScriptRuntime::lua_object_set_active(lua_State* state) {
+int ScriptRuntime::object_set_active(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (runtime && runtime->current_object_) {
@@ -484,99 +503,79 @@ int ScriptRuntime::lua_object_set_active(lua_State* state) {
     return 0;
 }
 
-// -----------------------------------------------------------------------------
-// Input
-// -----------------------------------------------------------------------------
+// Input API: key values are the numeric KeyCode values from input_types.hpp.
 
-int ScriptRuntime::lua_input_key_down(lua_State* state) {
+int ScriptRuntime::input_key_down(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->input_) {
-        lua_pushboolean(state, false);
-        return 1;
-    }
+    const auto key = static_cast<KeyCode>(luaL_checkinteger(state, 1));
 
-    const auto key = static_cast<KeyCode>(
-        luaL_checkinteger(state, 1)
+    lua_pushboolean(
+        state,
+        runtime && runtime->input_ && runtime->input_->key_down(key)
     );
 
-    lua_pushboolean(state, runtime->input_->key_down(key));
     return 1;
 }
 
-int ScriptRuntime::lua_input_key_pressed(lua_State* state) {
+int ScriptRuntime::input_key_pressed(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->input_) {
-        lua_pushboolean(state, false);
-        return 1;
-    }
+    const auto key = static_cast<KeyCode>(luaL_checkinteger(state, 1));
 
-    const auto key = static_cast<KeyCode>(
-        luaL_checkinteger(state, 1)
+    lua_pushboolean(
+        state,
+        runtime && runtime->input_ && runtime->input_->key_pressed(key)
     );
 
-    lua_pushboolean(state, runtime->input_->key_pressed(key));
     return 1;
 }
 
-int ScriptRuntime::lua_input_key_released(lua_State* state) {
+int ScriptRuntime::input_key_released(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->input_) {
-        lua_pushboolean(state, false);
-        return 1;
-    }
+    const auto key = static_cast<KeyCode>(luaL_checkinteger(state, 1));
 
-    const auto key = static_cast<KeyCode>(
-        luaL_checkinteger(state, 1)
+    lua_pushboolean(
+        state,
+        runtime && runtime->input_ && runtime->input_->key_released(key)
     );
 
-    lua_pushboolean(state, runtime->input_->key_released(key));
     return 1;
 }
 
-// -----------------------------------------------------------------------------
-// Audio
-// -----------------------------------------------------------------------------
+// Audio API
 
-int ScriptRuntime::lua_audio_play(lua_State* state) {
+int ScriptRuntime::audio_play(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->audio_) {
-        return 0;
-    }
+    if (runtime && runtime->audio_) {
+        auto clip = runtime->audio_->load(luaL_checkstring(state, 1));
 
-    const char* path = luaL_checkstring(state, 1);
-    auto clip = runtime->audio_->load(path);
-
-    if (clip) {
-        runtime->audio_->play(clip);
+        if (clip) {
+            runtime->audio_->play(clip);
+        }
     }
 
     return 0;
 }
 
-int ScriptRuntime::lua_audio_play_music(lua_State* state) {
+int ScriptRuntime::audio_play_music(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->audio_) {
-        return 0;
-    }
+    if (runtime && runtime->audio_) {
+        auto clip = runtime->audio_->load(luaL_checkstring(state, 1));
+        const bool looping = lua_toboolean(state, 2) != 0;
 
-    const char* path = luaL_checkstring(state, 1);
-    const bool looping = lua_toboolean(state, 2) != 0;
-
-    auto clip = runtime->audio_->load(path);
-
-    if (clip) {
-        runtime->audio_->play_music(clip, looping);
+        if (clip) {
+            runtime->audio_->play_music(clip, looping);
+        }
     }
 
     return 0;
 }
 
-int ScriptRuntime::lua_audio_stop_music(lua_State* state) {
+int ScriptRuntime::audio_stop_music(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (runtime && runtime->audio_) {
@@ -586,7 +585,7 @@ int ScriptRuntime::lua_audio_stop_music(lua_State* state) {
     return 0;
 }
 
-int ScriptRuntime::lua_audio_pause_music(lua_State* state) {
+int ScriptRuntime::audio_pause_music(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (runtime && runtime->audio_) {
@@ -596,7 +595,7 @@ int ScriptRuntime::lua_audio_pause_music(lua_State* state) {
     return 0;
 }
 
-int ScriptRuntime::lua_audio_resume_music(lua_State* state) {
+int ScriptRuntime::audio_resume_music(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (runtime && runtime->audio_) {
@@ -606,22 +605,19 @@ int ScriptRuntime::lua_audio_resume_music(lua_State* state) {
     return 0;
 }
 
-// -----------------------------------------------------------------------------
-// Scene
-// -----------------------------------------------------------------------------
+// Scene API
 
-int ScriptRuntime::lua_scene_load(lua_State* state) {
+int ScriptRuntime::scene_load(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->scenes_) {
-        return 0;
+    if (runtime && runtime->scenes_) {
+        runtime->scenes_->set_active_scene(luaL_checkstring(state, 1));
     }
 
-    runtime->scenes_->set_active_scene(luaL_checkstring(state, 1));
     return 0;
 }
 
-int ScriptRuntime::lua_scene_create_object(lua_State* state) {
+int ScriptRuntime::scene_create_object(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (!runtime || !runtime->current_scene_) {
@@ -630,14 +626,13 @@ int ScriptRuntime::lua_scene_create_object(lua_State* state) {
     }
 
     const char* name = luaL_optstring(state, 1, "GameObject");
-
     GameObject& object = runtime->current_scene_->create_object(name);
 
     lua_pushinteger(state, static_cast<lua_Integer>(object.id()));
     return 1;
 }
 
-int ScriptRuntime::lua_scene_destroy_object(lua_State* state) {
+int ScriptRuntime::scene_destroy_object(lua_State* state) {
     auto* runtime = from_state(state);
 
     if (!runtime || !runtime->current_scene_) {
@@ -657,85 +652,240 @@ int ScriptRuntime::lua_scene_destroy_object(lua_State* state) {
     return 1;
 }
 
-// -----------------------------------------------------------------------------
-// Physics
-// -----------------------------------------------------------------------------
-
-int ScriptRuntime::lua_physics_apply_force(lua_State* state) {
+int ScriptRuntime::scene_instantiate(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->current_object_) {
-        return 0;
+    if (!runtime || !runtime->prefabs_ || !runtime->current_scene_) {
+        lua_pushnil(state);
+        return 1;
     }
 
-    auto* body = runtime->current_object_->get_component<PhysicsBody>();
+    GameObject* object = runtime->prefabs_->instantiate(
+        *runtime->current_scene_,
+        luaL_checkstring(state, 1)
+    );
 
-    if (body) {
-        body->apply_force(read_vector(state, 1));
+    if (!object) {
+        lua_pushnil(state);
+        return 1;
+    }
+
+    lua_pushinteger(state, static_cast<lua_Integer>(object->id()));
+    return 1;
+}
+
+// Physics API operates on the PhysicsBody attached to the current object.
+
+int ScriptRuntime::physics_apply_force(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    if (runtime && runtime->current_object_) {
+        auto* body =
+            runtime->current_object_->get_component<PhysicsBody>();
+
+        if (body) {
+            body->apply_force(read_vector(state, 1));
+        }
     }
 
     return 0;
 }
 
-int ScriptRuntime::lua_physics_apply_impulse(lua_State* state) {
+int ScriptRuntime::physics_apply_impulse(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->current_object_) {
-        return 0;
-    }
+    if (runtime && runtime->current_object_) {
+        auto* body =
+            runtime->current_object_->get_component<PhysicsBody>();
 
-    auto* body = runtime->current_object_->get_component<PhysicsBody>();
-
-    if (body) {
-        body->apply_impulse(read_vector(state, 1));
+        if (body) {
+            body->apply_impulse(read_vector(state, 1));
+        }
     }
 
     return 0;
 }
 
-int ScriptRuntime::lua_physics_set_velocity(lua_State* state) {
+int ScriptRuntime::physics_set_velocity(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->current_object_) {
-        return 0;
-    }
+    if (runtime && runtime->current_object_) {
+        auto* body =
+            runtime->current_object_->get_component<PhysicsBody>();
 
-    auto* body = runtime->current_object_->get_component<PhysicsBody>();
-
-    if (body) {
-        body->set_velocity(read_vector(state, 1));
+        if (body) {
+            body->set_velocity(read_vector(state, 1));
+        }
     }
 
     return 0;
 }
 
-// -----------------------------------------------------------------------------
-// Time and assets
-// -----------------------------------------------------------------------------
-
-int ScriptRuntime::lua_time_delta(lua_State* state) {
+int ScriptRuntime::physics_get_velocity(lua_State* state) {
     auto* runtime = from_state(state);
 
-    lua_pushnumber(
+    if (!runtime || !runtime->current_object_) {
+        lua_pushnil(state);
+        return 1;
+    }
+
+    auto* body =
+        runtime->current_object_->get_component<PhysicsBody>();
+
+    if (!body) {
+        lua_pushnil(state);
+        return 1;
+    }
+
+    push_vector(state, body->velocity());
+    return 1;
+}
+
+// Animation API
+
+int ScriptRuntime::animation_is_playing(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    bool playing = false;
+
+    if (runtime && runtime->current_object_) {
+        auto* player =
+            runtime->current_object_->get_component<AnimationPlayer>();
+
+        playing = player && player->is_playing();
+    }
+
+    lua_pushboolean(state, playing);
+    return 1;
+}
+
+// UI API
+
+int ScriptRuntime::ui_create_label(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    if (!runtime || !runtime->ui_) {
+        lua_pushnil(state);
+        return 1;
+    }
+
+    auto& label = runtime->ui_->add<UILabel>(
+        luaL_optstring(state, 1, "")
+    );
+
+    label.set_position(
+        static_cast<float>(luaL_optnumber(state, 2, 0)),
+        static_cast<float>(luaL_optnumber(state, 3, 0))
+    );
+
+    // UI elements are referenced by their address for the lifetime
+    // of the UI tree. Lua receives the address as an integer handle.
+    lua_pushinteger(
         state,
-        runtime ? runtime->current_delta_ : 0.0f
+        static_cast<lua_Integer>(
+            reinterpret_cast<std::uintptr_t>(&label)
+        )
     );
 
     return 1;
 }
 
-int ScriptRuntime::lua_assets_load_audio(lua_State* state) {
+int ScriptRuntime::ui_create_button(lua_State* state) {
     auto* runtime = from_state(state);
 
-    if (!runtime || !runtime->audio_) {
+    if (!runtime || !runtime->ui_) {
+        lua_pushnil(state);
+        return 1;
+    }
+
+    auto& button = runtime->ui_->add<UIButton>(
+        luaL_optstring(state, 1, "")
+    );
+
+    button.set_position(
+        static_cast<float>(luaL_optnumber(state, 2, 0)),
+        static_cast<float>(luaL_optnumber(state, 3, 0))
+    );
+
+    lua_pushinteger(
+        state,
+        static_cast<lua_Integer>(
+            reinterpret_cast<std::uintptr_t>(&button)
+        )
+    );
+
+    return 1;
+}
+
+int ScriptRuntime::ui_set_text(lua_State* state) {
+    const auto handle = static_cast<std::uintptr_t>(
+        luaL_checkinteger(state, 1)
+    );
+
+    auto* element = reinterpret_cast<UIElement*>(handle);
+    const std::string text = luaL_checkstring(state, 2);
+
+    if (auto* label = dynamic_cast<UILabel*>(element)) {
+        label->set_text(text);
+    } else if (auto* button = dynamic_cast<UIButton*>(element)) {
+        button->set_text(text);
+    }
+
+    return 0;
+}
+
+int ScriptRuntime::ui_set_position(lua_State* state) {
+    const auto handle = static_cast<std::uintptr_t>(
+        luaL_checkinteger(state, 1)
+    );
+
+    auto* element = reinterpret_cast<UIElement*>(handle);
+
+    if (element) {
+        element->set_position(
+            static_cast<float>(luaL_checknumber(state, 2)),
+            static_cast<float>(luaL_checknumber(state, 3))
+        );
+    }
+
+    return 0;
+}
+
+// Time and asset API
+
+int ScriptRuntime::time_delta(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    lua_pushnumber(
+        state,
+        runtime ? runtime->current_delta_ : 0.0
+    );
+
+    return 1;
+}
+
+int ScriptRuntime::assets_load_audio(lua_State* state) {
+    auto* runtime = from_state(state);
+
+    if (!runtime || !runtime->assets_) {
         lua_pushboolean(state, false);
         return 1;
     }
 
-    auto clip = runtime->audio_->load(luaL_checkstring(state, 1));
+    auto clip = runtime->assets_->load_audio(
+        luaL_checkstring(state, 1)
+    );
 
     lua_pushboolean(state, clip != nullptr);
     return 1;
+}
+
+const std::string& ScriptRuntime::last_error() const noexcept {
+    return last_error_;
+}
+
+void ScriptRuntime::clear_error() {
+    last_error_.clear();
 }
 
 } // namespace sao
