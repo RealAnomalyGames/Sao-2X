@@ -22,6 +22,11 @@
 #include "sao/animation/animation.hpp"
 #include "sao/ui/ui.hpp"
 #include "sao/assets/asset_pipeline.hpp"
+#include "sao/scripting/script_runtime.hpp"
+#include "sao/scripting/prefab.hpp"
+#include "sao/scripting/native_script.hpp"
+#include "sao/scripting/script_component.hpp"
+#include "sao/scene/scene.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -31,6 +36,7 @@
 #include <memory>
 #include <stdexcept>
 #include <cassert>
+#include <cstdio>
 #include <filesystem>
 #include <iostream>
 
@@ -1609,6 +1615,147 @@ void test_asset_pipeline() {
     std::cout << "[PASS] Asset Pipeline\n";
 }
 
+void test_scripting_system() {
+    sao::ScriptRuntime runtime;
+
+    assert(runtime.initialize());
+    assert(runtime.is_initialized());
+
+    // Basic Lua execution.
+    assert(runtime.execute_string(
+        "local result = 2 + 2\n"
+        "assert(result == 4)\n"
+    ));
+
+    // Verify Lua errors are reported.
+    assert(!runtime.execute_string(
+        "this is not valid Lua code !!!"
+    ));
+
+    assert(!runtime.last_error().empty());
+
+    runtime.clear_error();
+    assert(runtime.last_error().empty());
+
+    // Verify scene and object API access.
+    sao::Scene scene("ScriptingTest");
+
+    sao::GameObject& object = scene.create_object("TestObject");
+
+    assert(runtime.execute_string(
+        "assert(Object.get_name() == 'TestObject')\n"
+        "Object.set_position({x=10, y=20, z=30})\n",
+        &object,
+        &scene
+    ));
+
+    assert(object.transform().position.x == 10.0f);
+    assert(object.transform().position.y == 20.0f);
+    assert(object.transform().position.z == 30.0f);
+
+    // Verify separate script environments.
+    const char* script_path = "sao2x_script_test.lua";
+
+    {
+        std::ofstream script(script_path);
+
+        assert(script.good());
+
+        script
+            << "counter = 0\n"
+            << "function start()\n"
+            << "    counter = counter + 1\n"
+            << "    Object.set_position({x=counter,y=0,z=0})\n"
+            << "end\n"
+            << "function update(delta)\n"
+            << "    counter = counter + 1\n"
+            << "    Object.set_position({x=counter,y=0,z=0})\n"
+            << "end\n";
+    }
+
+    sao::GameObject& first = scene.create_object("First");
+    sao::GameObject& second = scene.create_object("Second");
+
+    int first_reference = -2;
+    int second_reference = -2;
+
+    assert(runtime.create_instance(
+        script_path,
+        &first,
+        &scene,
+        first_reference
+    ));
+
+    assert(runtime.create_instance(
+        script_path,
+        &second,
+        &scene,
+        second_reference
+    ));
+
+    assert(runtime.call_function(
+        first_reference, "start", 0.0f, &first, &scene
+    ));
+
+    assert(runtime.call_function(
+        second_reference, "start", 0.0f, &second, &scene
+    ));
+
+    assert(first.transform().position.x == 1.0f);
+    assert(second.transform().position.x == 1.0f);
+
+    assert(runtime.call_function(
+        first_reference, "update", 0.016f, &first, &scene
+    ));
+
+    // Updating the first instance must not modify the second.
+    assert(first.transform().position.x == 2.0f);
+    assert(second.transform().position.x == 1.0f);
+
+    runtime.destroy_instance(first_reference);
+    runtime.destroy_instance(second_reference);
+
+    std::remove(script_path);
+
+    // Prefab registration and instantiation.
+    sao::PrefabManager prefabs(&runtime);
+
+    sao::Prefab prefab;
+    prefab.name = "TestPrefab";
+    prefab.transform.position = {50.0f, 60.0f, 0.0f};
+
+    assert(prefabs.register_prefab(prefab));
+    assert(prefabs.find("TestPrefab") != nullptr);
+
+    sao::GameObject* instance = prefabs.instantiate(
+        scene,
+        "TestPrefab"
+    );
+
+    assert(instance != nullptr);
+    assert(instance->transform().position.x == 50.0f);
+    assert(instance->transform().position.y == 60.0f);
+
+    // Native script registry.
+    sao::NativeScriptRegistry native_registry;
+
+    class TestNativeScript : public sao::NativeScript {
+    };
+
+    assert(native_registry.register_script(
+        "TestNativeScript",
+        [] {
+            return std::make_unique<TestNativeScript>();
+        }
+    ));
+
+    assert(native_registry.contains("TestNativeScript"));
+    assert(native_registry.create("TestNativeScript") != nullptr);
+
+    runtime.shutdown();
+    assert(!runtime.is_initialized());
+}
+
 int main() {
     try {
         test_resource_manager();
@@ -1624,6 +1771,7 @@ int main() {
         test_animation_system();
         test_ui_system();
         test_asset_pipeline();
+        test_scripting_system();
 
         return 0;
     }
