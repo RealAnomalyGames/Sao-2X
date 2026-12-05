@@ -1,5 +1,7 @@
 #pragma once
 
+#include "sao/scene/component.hpp"
+
 #include <functional>
 #include <memory>
 #include <string>
@@ -31,10 +33,7 @@ class NativeScriptRegistry {
 public:
     using Factory = std::function<std::unique_ptr<NativeScript>()>;
 
-    bool register_script(
-        const std::string& name,
-        Factory factory
-    );
+    bool register_script(const std::string& name, Factory factory);
 
     std::unique_ptr<NativeScript> create(
         const std::string& name
@@ -45,6 +44,27 @@ public:
 
 private:
     std::unordered_map<std::string, Factory> factories_;
+};
+
+class NativeScriptComponent : public Component {
+public:
+    NativeScriptComponent(
+        NativeScriptRegistry& registry,
+        std::string script_name
+    );
+
+    const std::string& script_name() const noexcept;
+    bool is_loaded() const noexcept;
+
+protected:
+    void on_initialize() override;
+    void on_update(float delta_time) override;
+    void on_destroy() override;
+
+private:
+    NativeScriptRegistry* registry_ = nullptr;
+    std::string script_name_;
+    std::unique_ptr<NativeScript> script_;
 };
 
 } // namespace sao
