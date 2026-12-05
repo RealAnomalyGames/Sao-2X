@@ -38,6 +38,71 @@ if(NOT miniaudio_POPULATED)
     FetchContent_Populate(miniaudio)
 endif()
 
+# Lua 5.4 scripting runtime
+FetchContent_Declare(
+    lua
+    URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
+)
+
+FetchContent_GetProperties(lua)
+if(NOT lua_POPULATED)
+    FetchContent_Populate(lua)
+endif()
+
+set(LUA_SOURCE_DIR "${lua_SOURCE_DIR}/src")
+
+set(LUA_SOURCES
+    ${LUA_SOURCE_DIR}/lapi.c
+    ${LUA_SOURCE_DIR}/lcode.c
+    ${LUA_SOURCE_DIR}/lctype.c
+    ${LUA_SOURCE_DIR}/ldebug.c
+    ${LUA_SOURCE_DIR}/ldo.c
+    ${LUA_SOURCE_DIR}/ldump.c
+    ${LUA_SOURCE_DIR}/lfunc.c
+    ${LUA_SOURCE_DIR}/lgc.c
+    ${LUA_SOURCE_DIR}/llex.c
+    ${LUA_SOURCE_DIR}/lmem.c
+    ${LUA_SOURCE_DIR}/lobject.c
+    ${LUA_SOURCE_DIR}/lopcodes.c
+    ${LUA_SOURCE_DIR}/lparser.c
+    ${LUA_SOURCE_DIR}/lstate.c
+    ${LUA_SOURCE_DIR}/lstring.c
+    ${LUA_SOURCE_DIR}/ltable.c
+    ${LUA_SOURCE_DIR}/ltm.c
+    ${LUA_SOURCE_DIR}/lundump.c
+    ${LUA_SOURCE_DIR}/lvm.c
+    ${LUA_SOURCE_DIR}/lzio.c
+    ${LUA_SOURCE_DIR}/lauxlib.c
+    ${LUA_SOURCE_DIR}/lbaselib.c
+    ${LUA_SOURCE_DIR}/lcorolib.c
+    ${LUA_SOURCE_DIR}/ldblib.c
+    ${LUA_SOURCE_DIR}/liolib.c
+    ${LUA_SOURCE_DIR}/lmathlib.c
+    ${LUA_SOURCE_DIR}/loadlib.c
+    ${LUA_SOURCE_DIR}/loslib.c
+    ${LUA_SOURCE_DIR}/lstrlib.c
+    ${LUA_SOURCE_DIR}/ltablib.c
+    ${LUA_SOURCE_DIR}/lutf8lib.c
+    ${LUA_SOURCE_DIR}/linit.c
+)
+
+add_library(sao2x_lua STATIC ${LUA_SOURCES})
+
+target_include_directories(sao2x_lua PUBLIC
+    "${LUA_SOURCE_DIR}"
+)
+
+set_target_properties(sao2x_lua PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+if(UNIX AND NOT APPLE)
+    target_compile_definitions(sao2x_lua PRIVATE LUA_USE_LINUX)
+    target_link_libraries(sao2x_lua PUBLIC ${CMAKE_DL_LIBS} m)
+elseif(WIN32)
+    target_compile_definitions(sao2x_lua PRIVATE LUA_USE_WINDOWS)
+endif()
+
 find_package(Threads REQUIRED)
 
 # --------------------------------------------------
