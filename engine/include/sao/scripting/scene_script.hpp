@@ -17,6 +17,9 @@ public:
 
     ~SceneScript();
 
+    SceneScript(const SceneScript&) = delete;
+    SceneScript& operator=(const SceneScript&) = delete;
+
     bool initialize();
     void update(float delta_time);
     void shutdown();
@@ -27,11 +30,9 @@ public:
 private:
     ScriptRuntime* runtime_ = nullptr;
     Scene* scene_ = nullptr;
-
     std::string script_path_;
 
     int instance_reference_ = -2;
-
     bool loaded_ = false;
 };
 
