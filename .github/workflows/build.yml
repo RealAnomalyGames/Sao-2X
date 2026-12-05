@@ -62,12 +62,13 @@ jobs:
           tar -czf \
             "dist/sao-2x-${{ inputs.release_tag }}-linux-x64.tar.gz" \
             -C dist/linux .
-
+      
       - name: Configure Windows Build
         run: |
           cmake -S . -B build/windows \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_SYSTEM_NAME=Windows \
+            -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
             -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
             -DBUILD_TESTING=OFF
 
