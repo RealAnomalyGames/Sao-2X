@@ -257,7 +257,11 @@ if(MINGW)
     )
 endif()
 
-target_link_libraries(sao2x PRIVATE sao2x_lua)
+target_link_libraries(sao2x PRIVATE
+    sao2x_lua
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
+)
 
 # --------------------------------------------------
 # Tests
