@@ -93,6 +93,8 @@ set(SAO2X_SOURCES
 
     # Milestone 13: UI System
     engine/src/ui/ui.cpp
+
+    engine/src/assets/asset_pipeline.cpp
 )
 
 # --------------------------------------------------
