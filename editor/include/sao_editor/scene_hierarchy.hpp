@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sao/scene/scene.hpp"
+#include "sao/window.hpp"
 
 #include <cstdint>
 #include <string>
