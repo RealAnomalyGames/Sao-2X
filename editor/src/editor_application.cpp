@@ -294,6 +294,14 @@ void EditorApplication::create_controls() {
         nullptr
     );
 
+    SetWindowLongPtrA(
+        viewport_control_,
+        GWLP_USERDATA,
+        reinterpret_cast<LONG_PTR>(this)
+    );
+
+viewport_.initialize(viewport_control_);
+
     assets_control_ = create_control(
         window_,
         "LISTBOX",
@@ -574,6 +582,12 @@ void EditorApplication::resize_controls() {
         20,
         TRUE
     );
+
+    viewport_.resize();
+
+    if (viewport_control_) {
+        InvalidateRect(viewport_control_, nullptr, TRUE);
+    }
 }
 
 void EditorApplication::refresh_hierarchy() {
@@ -610,6 +624,10 @@ void EditorApplication::refresh_hierarchy() {
     }
 
     InvalidateRect(window_, nullptr, TRUE);
+
+    if (viewport_control_) {
+        InvalidateRect(viewport_control_, nullptr, TRUE);
+    }
 }
 
 void EditorApplication::refresh_inspector() {
@@ -898,6 +916,8 @@ LRESULT EditorApplication::handle_message(
             inspector_.inspect(nullptr);
             viewport_.set_scene(active_scene_);
 
+            InvalidateRect(viewport_control_, nullptr, TRUE);
+
             refresh_hierarchy();
             refresh_inspector();
 
@@ -951,53 +971,99 @@ LRESULT EditorApplication::handle_message(
     );
 }
 
+
 LRESULT CALLBACK EditorApplication::viewport_proc(
     HWND window,
     UINT message,
     WPARAM wparam,
     LPARAM lparam
 ) {
-    (void)wparam;
-    (void)lparam;
+    EditorApplication* application =
+        reinterpret_cast<EditorApplication*>(
+            GetWindowLongPtrA(window, GWLP_USERDATA)
+        );
 
-    if (message == WM_PAINT) {
+    switch (message) {
+    case WM_ERASEBKGND:
+        return 1;
+
+    case WM_SIZE:
+        if (application) {
+            application->viewport_.resize();
+        }
+
+        InvalidateRect(window, nullptr, TRUE);
+        return 0;
+
+    case WM_LBUTTONDOWN:
+        SetFocus(window);
+        return 0;
+
+    case WM_KEYDOWN:
+        if (application) {
+            if (wparam == '2') {
+                application->viewport_.set_mode(
+                    ViewportMode::TwoD
+                );
+            }
+            else if (wparam == '3') {
+                application->viewport_.set_mode(
+                    ViewportMode::ThreeD
+                );
+            }
+        }
+        return 0;
+
+    case WM_PAINT: {
         PAINTSTRUCT paint{};
         HDC dc = BeginPaint(window, &paint);
 
         RECT bounds{};
         GetClientRect(window, &bounds);
 
-        HBRUSH background = CreateSolidBrush(
-            RGB(35, 39, 48)
-        );
-
-        FillRect(dc, &bounds, background);
-        DeleteObject(background);
-
-        HPEN grid_pen = CreatePen(
-            PS_SOLID,
-            1,
-            RGB(53, 59, 70)
-        );
-
-        HPEN previous_pen = static_cast<HPEN>(
-            SelectObject(dc, grid_pen)
-        );
-
-        constexpr int grid_size = 32;
-
-        for (int x = 0; x < bounds.right; x += grid_size) {
-            MoveToEx(dc, x, 0, nullptr);
-            LineTo(dc, x, bounds.bottom);
+        if (application) {
+            application->viewport_.render();
         }
 
-        for (int y = 0; y < bounds.bottom; y += grid_size) {
-            MoveToEx(dc, 0, y, nullptr);
-            LineTo(dc, bounds.right, y);
+        if (!application ||
+            !application->viewport_.initialized()) {
+            HBRUSH background = CreateSolidBrush(
+                RGB(35, 39, 48)
+            );
+
+            FillRect(dc, &bounds, background);
+            DeleteObject(background);
         }
 
-        SelectObject(dc, previous_pen);
-        DeleteObject(grid_pen);
+        // Draw the editor grid over the rendered 2D framebuffer.
+        if (!application ||
+            application->viewport_.mode() == ViewportMode::TwoD) {
+
+            HPEN grid_pen = CreatePen(
+                PS_SOLID,
+                1,
+                RGB(53, 59, 70)
+            );
+
+            HPEN previous_pen = static_cast<HPEN>(
+                SelectObject(dc, grid_pen)
+            );
+
+            constexpr int grid_size = 32;
+
+            for (int x = 0; x < bounds.right; x += grid_size) {
+                MoveToEx(dc, x, 0, nullptr);
+                LineTo(dc, x, bounds.bottom);
+            }
+
+            for (int y = 0; y < bounds.bottom; y += grid_size) {
+                MoveToEx(dc, 0, y, nullptr);
+                LineTo(dc, bounds.right, y);
+            }
+
+            SelectObject(dc, previous_pen);
+            DeleteObject(grid_pen);
+        }
 
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(220, 225, 235));
@@ -1009,11 +1075,16 @@ LRESULT CALLBACK EditorApplication::viewport_proc(
             16,
             14,
             title,
-            static_cast<int>(std::char_traits<char>::length(title))
+            static_cast<int>(
+                std::char_traits<char>::length(title)
+            )
         );
 
         const char* description =
-            "Scene editing workspace";
+            application &&
+            application->viewport_.mode() == ViewportMode::ThreeD
+                ? "3D View | Press 2 for 2D"
+                : "2D View | Press 3 for 3D";
 
         TextOutA(
             dc,
@@ -1027,6 +1098,10 @@ LRESULT CALLBACK EditorApplication::viewport_proc(
 
         EndPaint(window, &paint);
         return 0;
+    }
+
+    default:
+        break;
     }
 
     return DefWindowProcA(
@@ -1051,7 +1126,19 @@ bool EditorApplication::initialize_engine() {
     return false;
 }
 
-void EditorApplication::shutdown_engine() {}
+void EditorApplication::shutdown_engine() {
+    viewport_.shutdown();
+
+    asset_browser_.set_pipeline(nullptr);
+    asset_pipeline_.reset();
+
+    if (engine_initialized_) {
+        engine_.shutdown();
+        engine_initialized_ = false;
+    }
+
+    active_scene_ = nullptr;
+}
 
 int EditorApplication::run() {
     return 1;
