@@ -15,6 +15,7 @@ const char* object_type_name(ObjectType type) noexcept {
         case ObjectType::Frame: return "Frame";
         case ObjectType::Cube3D: return "3D Cube";
         case ObjectType::Model3D: return "3D Model";
+        case ObjectType::Sky: return "Sky";
     }
 
     return "Unknown";
@@ -44,6 +45,9 @@ TypedObjectData TypedObjectLibrary::make_default_data(
 
         case ObjectType::Model3D:
             return Model3DData{};
+
+        case ObjectType::Sky:
+            return SkyData{};
     }
 
     return SpriteData{};
@@ -125,6 +129,15 @@ std::uint64_t TypedObjectLibrary::instantiate(
 
     if (!definition) {
         return 0;
+    }
+
+    // A scene can have only one Sky instance.
+    if (definition->type == ObjectType::Sky) {
+        for (const auto& instance : instances_) {
+            if (instance.type == ObjectType::Sky) {
+                return 0;
+            }
+        }
     }
 
     SceneObjectInstance instance;
