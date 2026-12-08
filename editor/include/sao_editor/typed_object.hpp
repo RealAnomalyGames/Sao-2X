@@ -15,7 +15,8 @@ enum class ObjectType {
     Label,
     Frame,
     Cube3D,
-    Model3D
+    Model3D,
+    Sky
 };
 
 struct Transform2DData {
@@ -85,6 +86,24 @@ struct Model3DData {
     std::string script;
 };
 
+enum class SkySource {
+    SixImages,
+    Model
+};
+
+struct SkyData {
+    SkySource source = SkySource::SixImages;
+
+    std::string right_image;
+    std::string left_image;
+    std::string top_image;
+    std::string bottom_image;
+    std::string front_image;
+    std::string back_image;
+
+    std::string skybox_model;
+};
+
 using TypedObjectData = std::variant<
     SpriteData,
     AudioFileData,
@@ -92,7 +111,8 @@ using TypedObjectData = std::variant<
     LabelData,
     FrameData,
     Cube3DData,
-    Model3DData
+    Model3DData,
+    SkyData
 >;
 
 struct ObjectDefinition {
